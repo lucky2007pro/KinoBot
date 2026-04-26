@@ -1,5 +1,5 @@
 """
-🎌 Anime Bot PRO — Aiogram 3.x
+🎌 Kino Bot PRO — Aiogram 3.x
 Ishga tushirish: python bot.py
 """
 import asyncio
@@ -23,7 +23,7 @@ try:
     from database.db import init_db
     from middlewares.register import RegisterMiddleware
     from middlewares.subscribe import SubscribeMiddleware
-    from handlers import start, search, anime, admin
+    from handlers import start, search, kino, admin
 except ImportError as e:
     print(f"❌ Import xatosi: {e}")
     sys.exit(1)
@@ -77,7 +77,7 @@ async def main():
     # Routerlar (tartib muhim!)
     dp.include_router(start.router)
     dp.include_router(admin.router)
-    dp.include_router(anime.router)
+    dp.include_router(kino.router)
     dp.include_router(search.router)
 
     await set_commands(bot)

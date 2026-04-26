@@ -23,17 +23,17 @@ async def _get(path: str, params: dict = None) -> dict | None:
     return None
 
 
-async def search_gogoanime(query: str) -> list:
-    r = await _get(f"/anime/gogoanime/{query}")
+async def search_gogokino(query: str) -> list:
+    r = await _get(f"/kino/gogokino/{query}")
     return (r or {}).get("results", [])[:5]
 
 
-async def get_anime_info(anime_id: str) -> dict | None:
-    return await _get(f"/anime/gogoanime/info/{anime_id}")
+async def get_kino_info(kino_id: str) -> dict | None:
+    return await _get(f"/kino/gogokino/info/{kino_id}")
 
 
 async def get_episode_sources(episode_id: str, server: str = "gogocdn") -> dict | None:
-    return await _get(f"/anime/gogoanime/watch/{episode_id}", {"server": server})
+    return await _get(f"/kino/gogokino/watch/{episode_id}", {"server": server})
 
 
 def extract_sources(data: dict) -> list:

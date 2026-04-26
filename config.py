@@ -33,7 +33,7 @@ ADMIN_IDS: list[int] = _parse_admin_ids(os.getenv("ADMIN_IDS", ""))
 
 
 # Deploy uchun qo'shimcha sozlamalar
-DATABASE_PATH: str = os.getenv("DATABASE_PATH", str(BASE_DIR / "anime_pro.db"))
+DATABASE_PATH: str = os.getenv("DATABASE_PATH", str(BASE_DIR / "kino_pro.db"))
 LOG_FILE: str = os.getenv("LOG_FILE", str(BASE_DIR / "bot.log"))
 
 # AniList API (bepul, key shart emas)

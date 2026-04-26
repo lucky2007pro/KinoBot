@@ -1,6 +1,6 @@
 """
 To'liq ma'lumotlar bazasi:
-- users, anime_list, episodes, favorites
+- users, kino_list, episodes, favorites
 - watch_history, ratings, comments
 - notifications, referrals, stats
 """
@@ -35,7 +35,7 @@ async def init_db():
             );
 
             -- Admin tomonidan qo'shilgan animalar
-            CREATE TABLE IF NOT EXISTS anime_list (
+            CREATE TABLE IF NOT EXISTS kino_list (
                 id            INTEGER PRIMARY KEY AUTOINCREMENT,
                 anilist_id    INTEGER UNIQUE,
                 title_uz      TEXT,
@@ -58,7 +58,7 @@ async def init_db():
             -- Epizodlar (kanal file_id saqlanadi)
             CREATE TABLE IF NOT EXISTS episodes (
                 id            INTEGER PRIMARY KEY AUTOINCREMENT,
-                anime_id      INTEGER NOT NULL,
+                kino_id      INTEGER NOT NULL,
                 ep_number     INTEGER NOT NULL,
                 title         TEXT,
                 file_id       TEXT,
@@ -70,24 +70,24 @@ async def init_db():
                 views         INTEGER DEFAULT 0,
                 added_by      INTEGER,
                 added_at      TEXT DEFAULT CURRENT_TIMESTAMP,
-                UNIQUE(anime_id, ep_number),
-                FOREIGN KEY(anime_id) REFERENCES anime_list(id)
+                UNIQUE(kino_id, ep_number),
+                FOREIGN KEY(kino_id) REFERENCES kino_list(id)
             );
 
             -- Sevimlilar
             CREATE TABLE IF NOT EXISTS favorites (
                 id            INTEGER PRIMARY KEY AUTOINCREMENT,
                 user_id       INTEGER NOT NULL,
-                anime_id      INTEGER NOT NULL,
+                kino_id      INTEGER NOT NULL,
                 added_at      TEXT DEFAULT CURRENT_TIMESTAMP,
-                UNIQUE(user_id, anime_id)
+                UNIQUE(user_id, kino_id)
             );
 
             -- Ko'rish tarixi
             CREATE TABLE IF NOT EXISTS watch_history (
                 id            INTEGER PRIMARY KEY AUTOINCREMENT,
                 user_id       INTEGER NOT NULL,
-                anime_id      INTEGER NOT NULL,
+                kino_id      INTEGER NOT NULL,
                 ep_number     INTEGER,
                 watched_at    TEXT DEFAULT CURRENT_TIMESTAMP
             );
@@ -96,17 +96,17 @@ async def init_db():
             CREATE TABLE IF NOT EXISTS ratings (
                 id            INTEGER PRIMARY KEY AUTOINCREMENT,
                 user_id       INTEGER NOT NULL,
-                anime_id      INTEGER NOT NULL,
+                kino_id      INTEGER NOT NULL,
                 score         INTEGER NOT NULL,
                 rated_at      TEXT DEFAULT CURRENT_TIMESTAMP,
-                UNIQUE(user_id, anime_id)
+                UNIQUE(user_id, kino_id)
             );
 
             -- Izohlar
             CREATE TABLE IF NOT EXISTS comments (
                 id            INTEGER PRIMARY KEY AUTOINCREMENT,
                 user_id       INTEGER NOT NULL,
-                anime_id      INTEGER NOT NULL,
+                kino_id      INTEGER NOT NULL,
                 text          TEXT NOT NULL,
                 is_approved   INTEGER DEFAULT 0,
                 created_at    TEXT DEFAULT CURRENT_TIMESTAMP
@@ -116,8 +116,8 @@ async def init_db():
             CREATE TABLE IF NOT EXISTS subscriptions (
                 id            INTEGER PRIMARY KEY AUTOINCREMENT,
                 user_id       INTEGER NOT NULL,
-                anime_id      INTEGER NOT NULL,
-                UNIQUE(user_id, anime_id)
+                kino_id      INTEGER NOT NULL,
+                UNIQUE(user_id, kino_id)
             );
 
             -- Referral
@@ -164,9 +164,9 @@ async def init_db():
 
             CREATE INDEX IF NOT EXISTS idx_fav_user    ON favorites(user_id);
             CREATE INDEX IF NOT EXISTS idx_hist_user   ON watch_history(user_id);
-            CREATE INDEX IF NOT EXISTS idx_ep_anime    ON episodes(anime_id);
+            CREATE INDEX IF NOT EXISTS idx_ep_kino    ON episodes(kino_id);
             CREATE INDEX IF NOT EXISTS idx_sub_user    ON subscriptions(user_id);
-            CREATE INDEX IF NOT EXISTS idx_rating      ON ratings(anime_id);
+            CREATE INDEX IF NOT EXISTS idx_rating      ON ratings(kino_id);
         """)
 
         # Eski bazalarda yo'q ustunlarni qo'shamiz.
@@ -242,12 +242,12 @@ async def set_lang(user_id, lang):
 
 
 # ═══════════════════════════════════════════════════════════════
-#  ANIME
+#  KINO
 # ═══════════════════════════════════════════════════════════════
-async def add_anime(data: dict) -> int:
+async def add_kino(data: dict) -> int:
     async with aiosqlite.connect(DB_PATH) as db:
         cur = await db.execute("""
-            INSERT INTO anime_list
+            INSERT INTO kino_list
             (anilist_id,title_uz,title_en,title_jp,description,cover_image,
              banner_image,genres,status,total_ep,year,season,score,added_by)
             VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)
@@ -269,7 +269,7 @@ async def add_anime(data: dict) -> int:
         # ID ni olish
         if data.get("anilist_id"):
             cur2 = await db.execute(
-                "SELECT id FROM anime_list WHERE anilist_id=?", (data.get("anilist_id"),)
+                "SELECT id FROM kino_list WHERE anilist_id=?", (data.get("anilist_id"),)
             )
             row = await cur2.fetchone()
             if row:
@@ -277,27 +277,27 @@ async def add_anime(data: dict) -> int:
         return cur.lastrowid
 
 
-async def get_anime_by_id(anime_id: int) -> dict | None:
+async def get_kino_by_id(kino_id: int) -> dict | None:
     async with aiosqlite.connect(DB_PATH) as db:
         db.row_factory = aiosqlite.Row
-        cur = await db.execute("SELECT * FROM anime_list WHERE id=?", (anime_id,))
+        cur = await db.execute("SELECT * FROM kino_list WHERE id=?", (kino_id,))
         row = await cur.fetchone()
     return dict(row) if row else None
 
 
-async def get_anime_by_anilist(anilist_id: int) -> dict | None:
+async def get_kino_by_anilist(anilist_id: int) -> dict | None:
     async with aiosqlite.connect(DB_PATH) as db:
         db.row_factory = aiosqlite.Row
-        cur = await db.execute("SELECT * FROM anime_list WHERE anilist_id=?", (anilist_id,))
+        cur = await db.execute("SELECT * FROM kino_list WHERE anilist_id=?", (anilist_id,))
         row = await cur.fetchone()
     return dict(row) if row else None
 
 
-async def search_local_anime(query: str) -> list:
+async def search_local_kino(query: str) -> list:
     async with aiosqlite.connect(DB_PATH) as db:
         db.row_factory = aiosqlite.Row
         cur = await db.execute("""
-            SELECT * FROM anime_list
+            SELECT * FROM kino_list
             WHERE is_active=1 AND (
                 title_en LIKE ? OR title_jp LIKE ? OR title_uz LIKE ?
             )
@@ -307,9 +307,9 @@ async def search_local_anime(query: str) -> list:
     return [dict(r) for r in rows]
 
 
-async def get_all_anime(page=1, per_page=20, include_inactive: bool = False) -> list:
+async def get_all_kino(page=1, per_page=20, include_inactive: bool = False) -> list:
     offset = (page - 1) * per_page
-    q = "SELECT * FROM anime_list"
+    q = "SELECT * FROM kino_list"
     if not include_inactive:
         q += " WHERE is_active=1"
     q += " ORDER BY added_at DESC LIMIT ? OFFSET ?"
@@ -320,9 +320,9 @@ async def get_all_anime(page=1, per_page=20, include_inactive: bool = False) -> 
     return [dict(r) for r in rows]
 
 
-async def get_total_anime_count(include_inactive: bool = False) -> int:
+async def get_total_kino_count(include_inactive: bool = False) -> int:
     """Jami animalar sonini qaytaradi"""
-    q = "SELECT COUNT(*) FROM anime_list"
+    q = "SELECT COUNT(*) FROM kino_list"
     if not include_inactive:
         q += " WHERE is_active=1"
     async with aiosqlite.connect(DB_PATH) as db:
@@ -331,8 +331,8 @@ async def get_total_anime_count(include_inactive: bool = False) -> int:
     return count
 
 
-async def update_anime_fields(
-    anime_id: int,
+async def update_kino_fields(
+    kino_id: int,
     *,
     title_en: str | None = None,
     genres: str | None = None,
@@ -357,48 +357,48 @@ async def update_anime_fields(
     if not fields:
         return
 
-    values.append(anime_id)
+    values.append(kino_id)
     async with aiosqlite.connect(DB_PATH) as db:
-        await db.execute(f"UPDATE anime_list SET {', '.join(fields)} WHERE id=?", values)
+        await db.execute(f"UPDATE kino_list SET {', '.join(fields)} WHERE id=?", values)
         await db.commit()
 
 
-async def set_anime_active(anime_id: int, is_active: int):
+async def set_kino_active(kino_id: int, is_active: int):
     async with aiosqlite.connect(DB_PATH) as db:
-        await db.execute("UPDATE anime_list SET is_active=? WHERE id=?", (1 if is_active else 0, anime_id))
+        await db.execute("UPDATE kino_list SET is_active=? WHERE id=?", (1 if is_active else 0, kino_id))
         await db.commit()
 
 
-async def delete_anime(anime_id: int):
+async def delete_kino(kino_id: int):
     async with aiosqlite.connect(DB_PATH) as db:
-        await db.execute("UPDATE anime_list SET is_active=0 WHERE id=?", (anime_id,))
+        await db.execute("UPDATE kino_list SET is_active=0 WHERE id=?", (kino_id,))
         await db.commit()
 
 
 # ═══════════════════════════════════════════════════════════════
 #  EPISODES
-async def update_anime_ep_count(anime_id: int):
+async def update_kino_ep_count(kino_id: int):
     async with aiosqlite.connect(DB_PATH) as db:
         await db.execute("""
-            UPDATE anime_list 
-            SET total_ep = (SELECT COUNT(*) FROM episodes WHERE anime_id=?)
+            UPDATE kino_list 
+            SET total_ep = (SELECT COUNT(*) FROM episodes WHERE kino_id=?)
             WHERE id=?
-        """, (anime_id, anime_id))
+        """, (kino_id, kino_id))
         await db.commit()
 # ═══════════════════════════════════════════════════════════════
 async def add_episode(data: dict) -> int:
     async with aiosqlite.connect(DB_PATH) as db:
         cur = await db.execute("""
             INSERT INTO episodes
-            (anime_id,ep_number,title,file_id,file_unique_id,message_id,
+            (kino_id,ep_number,title,file_id,file_unique_id,message_id,
              duration,quality,subtitles,added_by)
             VALUES(?,?,?,?,?,?,?,?,?,?)
-            ON CONFLICT(anime_id,ep_number) DO UPDATE SET
+            ON CONFLICT(kino_id,ep_number) DO UPDATE SET
               file_id=excluded.file_id, file_unique_id=excluded.file_unique_id,
               message_id=excluded.message_id, quality=excluded.quality,
               subtitles=excluded.subtitles
         """, (
-            data["anime_id"], data["ep_number"],
+            data["kino_id"], data["ep_number"],
             data.get("title",""), data["file_id"],
             data.get("file_unique_id",""), data.get("message_id",0),
             data.get("duration",0), data.get("quality","480p"),
@@ -406,27 +406,27 @@ async def add_episode(data: dict) -> int:
         ))
         await db.commit()
         row_id = cur.lastrowid
-    await update_anime_ep_count(data["anime_id"])
+    await update_kino_ep_count(data["kino_id"])
     return row_id
 
 
-async def get_episodes(anime_id: int) -> list:
+async def get_episodes(kino_id: int) -> list:
     async with aiosqlite.connect(DB_PATH) as db:
         db.row_factory = aiosqlite.Row
         cur = await db.execute(
-            "SELECT * FROM episodes WHERE anime_id=? ORDER BY ep_number",
-            (anime_id,)
+            "SELECT * FROM episodes WHERE kino_id=? ORDER BY ep_number",
+            (kino_id,)
         )
         rows = await cur.fetchall()
     return [dict(r) for r in rows]
 
 
-async def get_episode(anime_id: int, ep_number: int) -> dict | None:
+async def get_episode(kino_id: int, ep_number: int) -> dict | None:
     async with aiosqlite.connect(DB_PATH) as db:
         db.row_factory = aiosqlite.Row
         cur = await db.execute(
-            "SELECT * FROM episodes WHERE anime_id=? AND ep_number=?",
-            (anime_id, ep_number)
+            "SELECT * FROM episodes WHERE kino_id=? AND ep_number=?",
+            (kino_id, ep_number)
         )
         row = await cur.fetchone()
     return dict(row) if row else None
@@ -438,25 +438,25 @@ async def increment_views(episode_id: int):
         await db.commit()
 
 
-async def delete_episode(anime_id: int, ep_number: int):
+async def delete_episode(kino_id: int, ep_number: int):
     async with aiosqlite.connect(DB_PATH) as db:
         await db.execute(
-            "DELETE FROM episodes WHERE anime_id=? AND ep_number=?",
-            (anime_id, ep_number)
+            "DELETE FROM episodes WHERE kino_id=? AND ep_number=?",
+            (kino_id, ep_number)
         )
         await db.commit()
-    await update_anime_ep_count(anime_id)
+    await update_kino_ep_count(kino_id)
 
 
 # ═══════════════════════════════════════════════════════════════
 #  FAVORITES
 # ═══════════════════════════════════════════════════════════════
-async def add_favorite(user_id, anime_id) -> bool:
+async def add_favorite(user_id, kino_id) -> bool:
     try:
         async with aiosqlite.connect(DB_PATH) as db:
             await db.execute(
-                "INSERT OR IGNORE INTO favorites(user_id,anime_id) VALUES(?,?)",
-                (user_id, anime_id)
+                "INSERT OR IGNORE INTO favorites(user_id,kino_id) VALUES(?,?)",
+                (user_id, kino_id)
             )
             await db.commit()
         return True
@@ -464,18 +464,18 @@ async def add_favorite(user_id, anime_id) -> bool:
         return False
 
 
-async def remove_favorite(user_id, anime_id):
+async def remove_favorite(user_id, kino_id):
     async with aiosqlite.connect(DB_PATH) as db:
         await db.execute(
-            "DELETE FROM favorites WHERE user_id=? AND anime_id=?", (user_id, anime_id)
+            "DELETE FROM favorites WHERE user_id=? AND kino_id=?", (user_id, kino_id)
         )
         await db.commit()
 
 
-async def is_favorite(user_id, anime_id) -> bool:
+async def is_favorite(user_id, kino_id) -> bool:
     async with aiosqlite.connect(DB_PATH) as db:
         cur = await db.execute(
-            "SELECT 1 FROM favorites WHERE user_id=? AND anime_id=?", (user_id, anime_id)
+            "SELECT 1 FROM favorites WHERE user_id=? AND kino_id=?", (user_id, kino_id)
         )
         return (await cur.fetchone()) is not None
 
@@ -485,7 +485,7 @@ async def get_favorites(user_id) -> list:
         db.row_factory = aiosqlite.Row
         cur = await db.execute("""
             SELECT a.*, f.added_at as fav_added
-            FROM favorites f JOIN anime_list a ON f.anime_id=a.id
+            FROM favorites f JOIN kino_list a ON f.kino_id=a.id
             WHERE f.user_id=? AND a.is_active=1
             ORDER BY f.added_at DESC
         """, (user_id,))
@@ -496,11 +496,11 @@ async def get_favorites(user_id) -> list:
 # ═══════════════════════════════════════════════════════════════
 #  WATCH HISTORY
 # ═══════════════════════════════════════════════════════════════
-async def add_history(user_id, anime_id, ep_number):
+async def add_history(user_id, kino_id, ep_number):
     async with aiosqlite.connect(DB_PATH) as db:
         await db.execute(
-            "INSERT INTO watch_history(user_id,anime_id,ep_number) VALUES(?,?,?)",
-            (user_id, anime_id, ep_number)
+            "INSERT INTO watch_history(user_id,kino_id,ep_number) VALUES(?,?,?)",
+            (user_id, kino_id, ep_number)
         )
         await db.commit()
 
@@ -509,22 +509,22 @@ async def get_history(user_id, limit=20) -> list:
     async with aiosqlite.connect(DB_PATH) as db:
         db.row_factory = aiosqlite.Row
         cur = await db.execute("""
-            SELECT h.ep_number, h.watched_at, a.title_en, a.title_jp, a.id as anime_id, a.cover_image
-            FROM watch_history h JOIN anime_list a ON h.anime_id=a.id
+            SELECT h.ep_number, h.watched_at, a.title_en, a.title_jp, a.id as kino_id, a.cover_image
+            FROM watch_history h JOIN kino_list a ON h.kino_id=a.id
             WHERE h.user_id=? ORDER BY h.watched_at DESC LIMIT ?
         """, (user_id, limit))
         rows = await cur.fetchall()
     return [dict(r) for r in rows]
 
 
-async def get_last_watched(user_id, anime_id) -> int:
+async def get_last_watched(user_id, kino_id) -> int:
     """Oxirgi ko'rilgan epizod raqami"""
     async with aiosqlite.connect(DB_PATH) as db:
         cur = await db.execute("""
             SELECT ep_number FROM watch_history
-            WHERE user_id=? AND anime_id=?
+            WHERE user_id=? AND kino_id=?
             ORDER BY watched_at DESC LIMIT 1
-        """, (user_id, anime_id))
+        """, (user_id, kino_id))
         row = await cur.fetchone()
     return row[0] if row else 0
 
@@ -532,20 +532,20 @@ async def get_last_watched(user_id, anime_id) -> int:
 # ═══════════════════════════════════════════════════════════════
 #  RATINGS & COMMENTS
 # ═══════════════════════════════════════════════════════════════
-async def set_rating(user_id, anime_id, score):
+async def set_rating(user_id, kino_id, score):
     async with aiosqlite.connect(DB_PATH) as db:
         await db.execute("""
-            INSERT INTO ratings(user_id,anime_id,score) VALUES(?,?,?)
-            ON CONFLICT(user_id,anime_id) DO UPDATE SET score=excluded.score
-        """, (user_id, anime_id, score))
+            INSERT INTO ratings(user_id,kino_id,score) VALUES(?,?,?)
+            ON CONFLICT(user_id,kino_id) DO UPDATE SET score=excluded.score
+        """, (user_id, kino_id, score))
         await db.commit()
 
 
-async def get_anime_rating(anime_id) -> tuple[float, int]:
+async def get_kino_rating(kino_id) -> tuple[float, int]:
     """(o'rtacha ball, ovozlar soni)"""
     async with aiosqlite.connect(DB_PATH) as db:
         cur = await db.execute(
-            "SELECT AVG(score), COUNT(*) FROM ratings WHERE anime_id=?", (anime_id,)
+            "SELECT AVG(score), COUNT(*) FROM ratings WHERE kino_id=?", (kino_id,)
         )
         row = await cur.fetchone()
     avg = round(row[0] or 0, 1)
@@ -553,30 +553,30 @@ async def get_anime_rating(anime_id) -> tuple[float, int]:
     return avg, count
 
 
-async def get_user_rating(user_id, anime_id) -> int:
+async def get_user_rating(user_id, kino_id) -> int:
     async with aiosqlite.connect(DB_PATH) as db:
         cur = await db.execute(
-            "SELECT score FROM ratings WHERE user_id=? AND anime_id=?", (user_id, anime_id)
+            "SELECT score FROM ratings WHERE user_id=? AND kino_id=?", (user_id, kino_id)
         )
         row = await cur.fetchone()
     return row[0] if row else 0
 
 
-async def add_comment(user_id, anime_id, text) -> int:
+async def add_comment(user_id, kino_id, text) -> int:
     async with aiosqlite.connect(DB_PATH) as db:
         cur = await db.execute(
-            "INSERT INTO comments(user_id,anime_id,text) VALUES(?,?,?)",
-            (user_id, anime_id, text)
+            "INSERT INTO comments(user_id,kino_id,text) VALUES(?,?,?)",
+            (user_id, kino_id, text)
         )
         await db.commit()
     return cur.lastrowid
 
 
-async def get_comments(anime_id, approved_only=True) -> list:
+async def get_comments(kino_id, approved_only=True) -> list:
     async with aiosqlite.connect(DB_PATH) as db:
         db.row_factory = aiosqlite.Row
-        q = "SELECT c.*, u.first_name, u.username FROM comments c JOIN users u ON c.user_id=u.id WHERE c.anime_id=?"
-        params = [anime_id]
+        q = "SELECT c.*, u.first_name, u.username FROM comments c JOIN users u ON c.user_id=u.id WHERE c.kino_id=?"
+        params = [kino_id]
         if approved_only:
             q += " AND c.is_approved=1"
         q += " ORDER BY c.created_at DESC LIMIT 10"
@@ -598,7 +598,7 @@ async def get_pending_comments() -> list:
             SELECT c.*, u.first_name, a.title_en
             FROM comments c
             JOIN users u ON c.user_id=u.id
-            JOIN anime_list a ON c.anime_id=a.id
+            JOIN kino_list a ON c.kino_id=a.id
             WHERE c.is_approved=0
             ORDER BY c.created_at DESC LIMIT 20
         """)
@@ -609,37 +609,37 @@ async def get_pending_comments() -> list:
 # ═══════════════════════════════════════════════════════════════
 #  SUBSCRIPTIONS (bildirishnomalar)
 # ═══════════════════════════════════════════════════════════════
-async def subscribe_anime(user_id, anime_id):
+async def subscribe_kino(user_id, kino_id):
     async with aiosqlite.connect(DB_PATH) as db:
         await db.execute(
-            "INSERT OR IGNORE INTO subscriptions(user_id,anime_id) VALUES(?,?)",
-            (user_id, anime_id)
+            "INSERT OR IGNORE INTO subscriptions(user_id,kino_id) VALUES(?,?)",
+            (user_id, kino_id)
         )
         await db.commit()
 
 
-async def unsubscribe_anime(user_id, anime_id):
+async def unsubscribe_kino(user_id, kino_id):
     async with aiosqlite.connect(DB_PATH) as db:
         await db.execute(
-            "DELETE FROM subscriptions WHERE user_id=? AND anime_id=?",
-            (user_id, anime_id)
+            "DELETE FROM subscriptions WHERE user_id=? AND kino_id=?",
+            (user_id, kino_id)
         )
         await db.commit()
 
 
-async def is_subscribed_anime(user_id, anime_id) -> bool:
+async def is_subscribed_kino(user_id, kino_id) -> bool:
     async with aiosqlite.connect(DB_PATH) as db:
         cur = await db.execute(
-            "SELECT 1 FROM subscriptions WHERE user_id=? AND anime_id=?",
-            (user_id, anime_id)
+            "SELECT 1 FROM subscriptions WHERE user_id=? AND kino_id=?",
+            (user_id, kino_id)
         )
         return (await cur.fetchone()) is not None
 
 
-async def get_anime_subscribers(anime_id) -> list[int]:
+async def get_kino_subscribers(kino_id) -> list[int]:
     async with aiosqlite.connect(DB_PATH) as db:
         cur = await db.execute(
-            "SELECT user_id FROM subscriptions WHERE anime_id=?", (anime_id,)
+            "SELECT user_id FROM subscriptions WHERE kino_id=?", (kino_id,)
         )
         return [r[0] for r in await cur.fetchall()]
 
@@ -665,7 +665,7 @@ async def get_stats() -> dict:
         return {
             "total_users":    await count("SELECT COUNT(*) FROM users WHERE is_blocked=0"),
             "today_users":    await count("SELECT COUNT(DISTINCT user_id) FROM action_logs WHERE created_at>=date('now','-1 day')"),
-            "total_anime":    await count("SELECT COUNT(*) FROM anime_list WHERE is_active=1"),
+            "total_kino":    await count("SELECT COUNT(*) FROM kino_list WHERE is_active=1"),
             "total_episodes": await count("SELECT COUNT(*) FROM episodes"),
             "total_views":    await count("SELECT COALESCE(SUM(views),0) FROM episodes"),
             "total_favorites":await count("SELECT COUNT(*) FROM favorites"),
@@ -674,12 +674,12 @@ async def get_stats() -> dict:
         }
 
 
-async def get_top_anime_local(limit=10) -> list:
+async def get_top_kino_local(limit=10) -> list:
     async with aiosqlite.connect(DB_PATH) as db:
         db.row_factory = aiosqlite.Row
         cur = await db.execute("""
             SELECT a.*, COALESCE(AVG(r.score),0) as avg_rating, COUNT(r.id) as vote_count
-            FROM anime_list a LEFT JOIN ratings r ON a.id=r.anime_id
+            FROM kino_list a LEFT JOIN ratings r ON a.id=r.kino_id
             WHERE a.is_active=1
             GROUP BY a.id ORDER BY avg_rating DESC, vote_count DESC LIMIT ?
         """, (limit,))
@@ -692,7 +692,7 @@ async def get_most_viewed(limit=10) -> list:
         db.row_factory = aiosqlite.Row
         cur = await db.execute("""
             SELECT a.*, COALESCE(SUM(e.views),0) as total_views
-            FROM anime_list a LEFT JOIN episodes e ON a.id=e.anime_id
+            FROM kino_list a LEFT JOIN episodes e ON a.id=e.kino_id
             WHERE a.is_active=1
             GROUP BY a.id ORDER BY total_views DESC LIMIT ?
         """, (limit,))

@@ -6,7 +6,7 @@ from aiogram.types import Message
 from aiogram.fsm.context import FSMContext
 from aiogram.fsm.state import State, StatesGroup
 
-from database.db import search_local_anime, log_action
+from database.db import search_local_kino, log_action
 from utils.keyboards import search_results_kb, get_main_kb, cancel_kb
 
 router = Router()
@@ -20,7 +20,7 @@ class SearchState(StatesGroup):
 async def search_btn(msg: Message, state: FSMContext):
     await state.set_state(SearchState.waiting)
     await msg.answer(
-        "🔍 Anime nomini kiriting:\n"
+        "🔍 Kino nomini kiriting:\n"
         "Misol: Naruto",
         reply_markup=cancel_kb(),
     )
@@ -44,7 +44,7 @@ async def search_state(msg: Message, state: FSMContext):
 
 async def _do_local_search(msg: Message, query: str):
     await log_action(msg.from_user.id, "search", query)
-    items = await search_local_anime(query)
+    items = await search_local_kino(query)
 
     if not items:
         await msg.answer("😔 Topilmadi", reply_markup=await get_main_kb(msg.from_user.id))

@@ -1,5 +1,5 @@
 """
-Anime ko'rish, epizodlar, reyting, izoh, sevimlilar, bildirishnoma
+Kino ko'rish, epizodlar, reyting, izoh, sevimlilar, bildirishnoma
 """
 import html as html_mod
 from aiogram import Router, F
@@ -8,17 +8,17 @@ from aiogram.filters import Command
 from aiogram.fsm.context import FSMContext
 from aiogram.fsm.state import State, StatesGroup
 from database.db import (
-    get_anime_by_id, get_anime_by_anilist, get_episodes, get_episode,
+    get_kino_by_id, get_kino_by_anilist, get_episodes, get_episode,
     add_favorite, remove_favorite, is_favorite, get_favorites,
-    subscribe_anime, unsubscribe_anime, is_subscribed_anime,
-    set_rating, get_anime_rating, get_user_rating,
+    subscribe_kino, unsubscribe_kino, is_subscribed_kino,
+    set_rating, get_kino_rating, get_user_rating,
     add_comment, get_comments, get_history, get_last_watched,
-    add_history, increment_views, get_all_anime, get_most_viewed,
-    get_top_anime_local, log_action, get_all_admin_ids, get_total_anime_count
+    add_history, increment_views, get_all_kino, get_most_viewed,
+    get_top_kino_local, log_action, get_all_admin_ids, get_total_kino_count
 )
 from utils.keyboards import (
-    anime_card_kb, episodes_kb, episode_watch_kb,
-    rating_kb, favorites_kb, comments_kb, back_kb, local_anime_list_kb,
+    kino_card_kb, episodes_kb, episode_watch_kb,
+    rating_kb, favorites_kb, comments_kb, back_kb, local_kino_list_kb,
 )
 from config import EPISODES_PER_PAGE
 
@@ -30,52 +30,52 @@ class CommentState(StatesGroup):
 
 
 # ═══════════════════════════════════════════════════════════════
-#  LOCAL ANIME KO'RSATISH (bazadagi anime)
+#  LOCAL KINO KO'RSATISH (bazadagi kino)
 # ═══════════════════════════════════════════════════════════════
-async def show_local_anime(target, anime_id: int, user_id: int):
-    anime = await get_anime_by_id(anime_id)
-    if not anime:
-        txt = "❌ Anime topilmadi"
+async def show_local_kino(target, kino_id: int, user_id: int):
+    kino = await get_kino_by_id(kino_id)
+    if not kino:
+        txt = "❌ Kino topilmadi"
         if isinstance(target, CallbackQuery):
             await target.answer(txt, show_alert=True)
         else:
             await target.answer(txt)
         return
 
-    episodes = await get_episodes(anime_id)
+    episodes = await get_episodes(kino_id)
     ep_count = len(episodes)
-    fav = await is_favorite(user_id, anime_id)
-    sub = await is_subscribed_anime(user_id, anime_id)
-    u_rating = await get_user_rating(user_id, anime_id)
-    avg_rating, votes = await get_anime_rating(anime_id)
-    last_watched = await get_last_watched(user_id, anime_id)
+    fav = await is_favorite(user_id, kino_id)
+    sub = await is_subscribed_kino(user_id, kino_id)
+    u_rating = await get_user_rating(user_id, kino_id)
+    avg_rating, votes = await get_kino_rating(kino_id)
+    last_watched = await get_last_watched(user_id, kino_id)
 
-    title = html_mod.escape(anime.get("title_en") or anime.get("title_jp") or "?")
-    genres = html_mod.escape(anime.get("genres","") or "N/A")
+    title = html_mod.escape(kino.get("title_en") or kino.get("title_jp") or "?")
+    genres = html_mod.escape(kino.get("genres","") or "N/A")
     status_map = {"FINISHED":"✅ Tugagan","RELEASING":"🔄 Chiqmoqda","CANCELLED":"❌ Bekor"}
-    status = status_map.get(anime.get("status",""), anime.get("status",""))
+    status = status_map.get(kino.get("status",""), kino.get("status",""))
 
     stars = "⭐" * round(avg_rating / 2) if avg_rating else ""
     rating_str = f"⭐ {avg_rating}/10 ({votes} ovoz) {stars}" if votes else "⭐ Hali reyting yo'q"
 
     text = (
         f"🎌 <b>{title}</b>\n"
-        f"<i>{anime.get('title_jp','')}</i>\n\n"
+        f"<i>{kino.get('title_jp','')}</i>\n\n"
         f"{rating_str}\n"
         f"📺 {ep_count} epizod  |  {status}\n"
         f"🎭 {genres}\n"
-        f"📅 {anime.get('season','')} {anime.get('year','')}\n"
+        f"📅 {kino.get('season','')} {kino.get('year','')}\n"
     )
     if last_watched:
         text += f"\n▶️ <b>Oxirgi ko'rilgan:</b> {last_watched}-epizod\n"
-    if anime.get("description"):
-        desc = anime["description"][:400] + "..." if len(anime.get("description","")) > 400 else anime.get("description","")
+    if kino.get("description"):
+        desc = kino["description"][:400] + "..." if len(kino.get("description","")) > 400 else kino.get("description","")
         text += f"\n📖 {desc}"
 
-    kb = anime_card_kb(anime_id, fav, sub, ep_count, u_rating)
-    cover = anime.get("cover_image","")
+    kb = kino_card_kb(kino_id, fav, sub, ep_count, u_rating)
+    cover = kino.get("cover_image","")
 
-    await log_action(user_id, "view_anime", str(anime_id))
+    await log_action(user_id, "view_kino", str(kino_id))
 
     if isinstance(target, CallbackQuery):
         # Har doim yangi xabar yuborish (edit qilmaslik)
@@ -90,27 +90,27 @@ async def show_local_anime(target, anime_id: int, user_id: int):
             await target.answer(text, parse_mode="HTML", reply_markup=kb)
 
 
-@router.callback_query(F.data.regexp(r"^local_anime:\d+$"))
-async def local_anime_cb(cb: CallbackQuery):
+@router.callback_query(F.data.regexp(r"^local_kino:\d+$"))
+async def local_kino_cb(cb: CallbackQuery):
     await cb.answer()
-    await show_local_anime(cb, int(cb.data.split(":")[1]), cb.from_user.id)
+    await show_local_kino(cb, int(cb.data.split(":")[1]), cb.from_user.id)
 
 
 # ═══════════════════════════════════════════════════════════════
 #  BARCHA ANIMALAR RO'YXATI
 # ═══════════════════════════════════════════════════════════════
-@router.message(F.text == "🎬 Barcha anime")
+@router.message(F.text == "🎬 Barcha kino")
 @router.message(F.text == "🎬 Barcha animalar")
-async def all_anime_cmd(msg: Message):
-    items = await get_all_anime(page=1, per_page=20)
+async def all_kino_cmd(msg: Message):
+    items = await get_all_kino(page=1, per_page=20)
     if not items:
         await msg.answer(
-            "😔 Hozircha bot bazasida anime yo'q.\n"
+            "😔 Hozircha bot bazasida kino yo'q.\n"
             "Admin tez orada qo'shadi! 🎌"
         )
         return
 
-    total_count = await get_total_anime_count()
+    total_count = await get_total_kino_count()
     total_pages = max(1, (total_count + 20 - 1) // 20)
 
     text = f"🎬 <b>Botdagi animalar</b> — {total_count} ta\n\n"
@@ -119,9 +119,9 @@ async def all_anime_cmd(msg: Message):
         ep = a.get("total_ep", 0)
         text += f"{i}. <b>{t}</b> ({ep} ep)\n"
 
-    kb = local_anime_list_kb(items, 1, total_pages, "all_anime")
+    kb = local_kino_list_kb(items, 1, total_pages, "all_kino")
 
-    # Har bir sahifadagi birinchi animening rasmini ko'rsatamiz
+    # Har bir sahifadagi birinchi kinoning rasmini ko'rsatamiz
     cover = items[0].get("cover_image","") if items else ""
     if cover:
         await msg.answer_photo(photo=cover, caption=text, parse_mode="HTML", reply_markup=kb)
@@ -129,17 +129,17 @@ async def all_anime_cmd(msg: Message):
         await msg.answer(text, parse_mode="HTML", reply_markup=kb)
 
 
-@router.callback_query(F.data.regexp(r"^all_anime:\d+$"))
-async def all_anime_page(cb: CallbackQuery):
+@router.callback_query(F.data.regexp(r"^all_kino:\d+$"))
+async def all_kino_page(cb: CallbackQuery):
     await cb.answer()
     page = int(cb.data.split(":")[1])
-    items = await get_all_anime(page=page, per_page=20)
+    items = await get_all_kino(page=page, per_page=20)
 
     if not items:
-        await cb.answer("❌ Bu sahifada anime yo'q", show_alert=True)
+        await cb.answer("❌ Bu sahifada kino yo'q", show_alert=True)
         return
 
-    total_count = await get_total_anime_count()
+    total_count = await get_total_kino_count()
     total_pages = max(1, (total_count + 20 - 1) // 20)
 
     text = f"🎬 <b>Botdagi animalar</b> — {total_count} ta (Sahifa {page}/{total_pages})\n\n"
@@ -148,9 +148,9 @@ async def all_anime_page(cb: CallbackQuery):
         ep = a.get("total_ep", 0)
         text += f"{i}. <b>{t}</b> ({ep} ep)\n"
 
-    kb = local_anime_list_kb(items, page, total_pages, "all_anime")
+    kb = local_kino_list_kb(items, page, total_pages, "all_kino")
 
-    # Har bir sahifadagi birinchi animening rasmini ko'rsatish
+    # Har bir sahifadagi birinchi kinoning rasmini ko'rsatish
     new_cover = items[0].get("cover_image","") if items else ""
 
     try:
@@ -185,17 +185,17 @@ async def all_anime_page(cb: CallbackQuery):
 @router.callback_query(F.data.regexp(r"^eps:\d+:\d+$"))
 async def episodes_list(cb: CallbackQuery):
     await cb.answer()
-    _, anime_id, page = cb.data.split(":")
-    anime_id, page = int(anime_id), int(page)
+    _, kino_id, page = cb.data.split(":")
+    kino_id, page = int(kino_id), int(page)
 
-    anime = await get_anime_by_id(anime_id)
-    episodes = await get_episodes(anime_id)
+    kino = await get_kino_by_id(kino_id)
+    episodes = await get_episodes(kino_id)
 
     if not episodes:
         await cb.answer("❌ Epizodlar hali yuklanmagan", show_alert=True)
         return
 
-    title = anime.get("title_en") or anime.get("title_jp") if anime else "Anime"
+    title = kino.get("title_en") or kino.get("title_jp") if kino else "Kino"
     total = len(episodes)
     total_pages = max(1, (total + EPISODES_PER_PAGE - 1) // EPISODES_PER_PAGE)
 
@@ -205,7 +205,7 @@ async def episodes_list(cb: CallbackQuery):
         f"📄 Sahifa: {page}/{total_pages}\n\n"
         "👇 Epizodni tanlang:"
     )
-    kb = episodes_kb(episodes, page, EPISODES_PER_PAGE, anime_id)
+    kb = episodes_kb(episodes, page, EPISODES_PER_PAGE, kino_id)
     try:
         await cb.message.edit_caption(caption=text, parse_mode="HTML", reply_markup=kb)
     except Exception:
@@ -218,12 +218,12 @@ async def episodes_list(cb: CallbackQuery):
 @router.callback_query(F.data.regexp(r"^ep:\d+:\d+$"))
 async def send_episode(cb: CallbackQuery):
     await cb.answer("⏳ Yuklanmoqda...")
-    _, anime_id, ep_num = cb.data.split(":")
-    anime_id, ep_num = int(anime_id), int(ep_num)
+    _, kino_id, ep_num = cb.data.split(":")
+    kino_id, ep_num = int(kino_id), int(ep_num)
 
-    episode = await get_episode(anime_id, ep_num)
-    anime = await get_anime_by_id(anime_id)
-    episodes = await get_episodes(anime_id)
+    episode = await get_episode(kino_id, ep_num)
+    kino = await get_kino_by_id(kino_id)
+    episodes = await get_episodes(kino_id)
     total_eps = len(episodes)
 
     if not episode or not episode.get("file_id"):
@@ -232,7 +232,7 @@ async def send_episode(cb: CallbackQuery):
         )
         return
 
-    title = html_mod.escape((anime.get("title_en") or anime.get("title_jp") or "Anime") if anime else "Anime")
+    title = html_mod.escape((kino.get("title_en") or kino.get("title_jp") or "Kino") if kino else "Kino")
     ep_title = html_mod.escape(episode.get("title","") or f"{ep_num}-epizod")
     quality = episode.get("quality","")
     subs = episode.get("subtitles","none")
@@ -245,7 +245,7 @@ async def send_episode(cb: CallbackQuery):
         f"📝 Subtitle: {subs_str}"
     )
 
-    kb = episode_watch_kb(anime_id, ep_num, total_eps)
+    kb = episode_watch_kb(kino_id, ep_num, total_eps)
 
     # Har doim file_id orqali yuboramiz (storage kanali faqat admin yuklash oqimida ishlatiladi)
     try:
@@ -272,8 +272,8 @@ async def send_episode(cb: CallbackQuery):
             return
 
     await increment_views(episode["id"])
-    await add_history(cb.from_user.id, anime_id, ep_num)
-    await log_action(cb.from_user.id, "watch_ep", f"{anime_id}:{ep_num}")
+    await add_history(cb.from_user.id, kino_id, ep_num)
+    await log_action(cb.from_user.id, "watch_ep", f"{kino_id}:{ep_num}")
 
 
 # ═══════════════════════════════════════════════════════════════
@@ -282,17 +282,17 @@ async def send_episode(cb: CallbackQuery):
 @router.callback_query(F.data.regexp(r"^fav:(add|rm):\d+$"))
 async def fav_toggle(cb: CallbackQuery):
     parts = cb.data.split(":")
-    action, anime_id = parts[1], int(parts[2])
+    action, kino_id = parts[1], int(parts[2])
     uid = cb.from_user.id
 
     if action == "add":
-        await add_favorite(uid, anime_id)
+        await add_favorite(uid, kino_id)
         await cb.answer("❤️ Sevimlilarga qo'shildi!")
     else:
-        await remove_favorite(uid, anime_id)
+        await remove_favorite(uid, kino_id)
         await cb.answer("💔 Sevimlililardan olib tashlandi")
 
-    await show_local_anime(cb, anime_id, uid)
+    await show_local_kino(cb, kino_id, uid)
 
 
 @router.message(F.text == "❤️ Sevimlilar")
@@ -301,7 +301,7 @@ async def favorites_cmd(msg: Message):
     if not favs:
         await msg.answer(
             "❤️ <b>Sevimlilar</b>\n\nHozircha bo'sh.\n"
-            "Anime kartasidagi ❤️ tugmasini bosing!",
+            "Kino kartasidagi ❤️ tugmasini bosing!",
             parse_mode="HTML",
         )
         return
@@ -324,17 +324,17 @@ async def favorites_cmd(msg: Message):
 @router.callback_query(F.data.regexp(r"^sub:(on|off):\d+$"))
 async def sub_toggle(cb: CallbackQuery):
     parts = cb.data.split(":")
-    action, anime_id = parts[1], int(parts[2])
+    action, kino_id = parts[1], int(parts[2])
     uid = cb.from_user.id
 
     if action == "on":
-        await subscribe_anime(uid, anime_id)
+        await subscribe_kino(uid, kino_id)
         await cb.answer("🔔 Yangi epizod chiqqanda xabar olasiz!")
     else:
-        await unsubscribe_anime(uid, anime_id)
+        await unsubscribe_kino(uid, kino_id)
         await cb.answer("🔕 Bildirishnoma o'chirildi")
 
-    await show_local_anime(cb, anime_id, uid)
+    await show_local_kino(cb, kino_id, uid)
 
 
 # ═══════════════════════════════════════════════════════════════
@@ -343,11 +343,11 @@ async def sub_toggle(cb: CallbackQuery):
 @router.callback_query(F.data.regexp(r"^rate:\d+$"))
 async def rating_cb(cb: CallbackQuery):
     await cb.answer()
-    anime_id = int(cb.data.split(":")[1])
-    anime = await get_anime_by_id(anime_id)
-    title = (anime.get("title_en") or anime.get("title_jp")) if anime else "Anime"
-    u_rating = await get_user_rating(cb.from_user.id, anime_id)
-    avg, votes = await get_anime_rating(anime_id)
+    kino_id = int(cb.data.split(":")[1])
+    kino = await get_kino_by_id(kino_id)
+    title = (kino.get("title_en") or kino.get("title_jp")) if kino else "Kino"
+    u_rating = await get_user_rating(cb.from_user.id, kino_id)
+    avg, votes = await get_kino_rating(kino_id)
 
     text = (
         f"⭐ <b>Reyting berish</b>\n\n"
@@ -357,20 +357,20 @@ async def rating_cb(cb: CallbackQuery):
         "Quyidagi tugmalar orqali reyting bering:"
     )
     try:
-        await cb.message.edit_caption(caption=text, parse_mode="HTML", reply_markup=rating_kb(anime_id))
+        await cb.message.edit_caption(caption=text, parse_mode="HTML", reply_markup=rating_kb(kino_id))
     except Exception:
-        await cb.message.edit_text(text, parse_mode="HTML", reply_markup=rating_kb(anime_id))
+        await cb.message.edit_text(text, parse_mode="HTML", reply_markup=rating_kb(kino_id))
 
 
 @router.callback_query(F.data.regexp(r"^do_rate:\d+:\d+$"))
 async def do_rate(cb: CallbackQuery):
-    _, anime_id, score = cb.data.split(":")
-    anime_id, score = int(anime_id), int(score)
+    _, kino_id, score = cb.data.split(":")
+    kino_id, score = int(kino_id), int(score)
 
-    await set_rating(cb.from_user.id, anime_id, score)
+    await set_rating(cb.from_user.id, kino_id, score)
     stars = "⭐" * score
     await cb.answer(f"✅ {score}/10 reyting berildi! {stars}", show_alert=True)
-    await show_local_anime(cb, anime_id, cb.from_user.id)
+    await show_local_kino(cb, kino_id, cb.from_user.id)
 
 
 # ═══════════════════════════════════════════════════════════════
@@ -379,10 +379,10 @@ async def do_rate(cb: CallbackQuery):
 @router.callback_query(F.data.regexp(r"^cmts:\d+$"))
 async def show_comments(cb: CallbackQuery):
     await cb.answer()
-    anime_id = int(cb.data.split(":")[1])
-    comments = await get_comments(anime_id)
-    anime = await get_anime_by_id(anime_id)
-    title = (anime.get("title_en") or anime.get("title_jp")) if anime else "Anime"
+    kino_id = int(cb.data.split(":")[1])
+    comments = await get_comments(kino_id)
+    kino = await get_kino_by_id(kino_id)
+    title = (kino.get("title_en") or kino.get("title_jp")) if kino else "Kino"
 
     if not comments:
         text = f"💬 <b>{title}</b> — Izohlar\n\nHali izoh yo'q. Birinchi bo'ling!"
@@ -392,7 +392,7 @@ async def show_comments(cb: CallbackQuery):
             name = c.get("first_name") or "Anonim"
             text += f"👤 <b>{name}</b>:\n{c['text'][:200]}\n\n"
 
-    kb = comments_kb(comments, anime_id)
+    kb = comments_kb(comments, kino_id)
     try:
         await cb.message.edit_caption(caption=text, parse_mode="HTML", reply_markup=kb)
     except Exception:
@@ -402,9 +402,9 @@ async def show_comments(cb: CallbackQuery):
 @router.callback_query(F.data.regexp(r"^write_comment:\d+$"))
 async def write_comment_start(cb: CallbackQuery, state: FSMContext):
     await cb.answer()
-    anime_id = int(cb.data.split(":")[1])
+    kino_id = int(cb.data.split(":")[1])
     await state.set_state(CommentState.writing)
-    await state.update_data(anime_id=anime_id)
+    await state.update_data(kino_id=kino_id)
     await cb.message.answer(
         "✍️ Izohingizni yozing:\n<i>Admin tasdiqlagandan so'ng ko'rinadi</i>",
         parse_mode="HTML",
@@ -415,7 +415,7 @@ async def write_comment_start(cb: CallbackQuery, state: FSMContext):
 @router.message(CommentState.writing, F.text)
 async def save_comment(msg: Message, state: FSMContext):
     data = await state.get_data()
-    anime_id = data.get("anime_id")
+    kino_id = data.get("kino_id")
     await state.clear()
 
     if msg.text == "❌ Bekor qilish":
@@ -423,18 +423,18 @@ async def save_comment(msg: Message, state: FSMContext):
         await msg.answer("❌ Bekor qilindi", reply_markup=await get_main_kb(msg.from_user.id))
         return
 
-    comment_id = await add_comment(msg.from_user.id, anime_id, msg.text[:500])
+    comment_id = await add_comment(msg.from_user.id, kino_id, msg.text[:500])
 
     # Adminlarga xabar
-    anime = await get_anime_by_id(anime_id)
-    title = (anime.get("title_en") or anime.get("title_jp")) if anime else "Anime"
+    kino = await get_kino_by_id(kino_id)
+    title = (kino.get("title_en") or kino.get("title_jp")) if kino else "Kino"
     from utils.keyboards import admin_comment_kb
     for admin_id in await get_all_admin_ids():
         try:
             await msg.bot.send_message(
                 admin_id,
                 f"💬 <b>Yangi izoh tasdiqlash kerak</b>\n\n"
-                f"🎌 Anime: {title}\n"
+                f"🎌 Kino: {title}\n"
                 f"👤 Foydalanuvchi: {msg.from_user.first_name} (@{msg.from_user.username})\n\n"
                 f"💬 {msg.text[:300]}",
                 parse_mode="HTML",
@@ -490,7 +490,7 @@ async def profile_cmd(msg: Message):
         f"🆔 ID: <code>{uid}</code>\n"
         f"👤 Ism: <b>{msg.from_user.first_name}</b>\n"
         f"📅 Qo'shilgan: <b>{(user or {}).get('joined_at','?')[:10]}</b>\n\n"
-        f"❤️ Sevimlilar: <b>{len(favs)}</b> ta anime\n"
+        f"❤️ Sevimlilar: <b>{len(favs)}</b> ta kino\n"
         f"📺 Ko'rilgan: <b>{len(hist)}</b> ta epizod\n"
         f"👥 Taklif qildi: <b>{(user or {}).get('ref_count',0)}</b> kishi\n\n"
         f"🔗 <b>Referral havola:</b>\n"

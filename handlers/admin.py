@@ -1,6 +1,6 @@
 """
 Soddalashtirilgan admin panel:
-- Anime qo'shish (nom, janr, turi, rasm)
+- Kino qo'shish (nom, janr, turi, rasm)
 - Epizod yuklash
 - Ulangan kanallarni boshqarish
 - Root admin: delegat admin qo'shish/o'chirish
@@ -12,15 +12,15 @@ from aiogram.fsm.context import FSMContext
 from aiogram.fsm.state import State, StatesGroup
 
 from database.db import (
-    add_anime, get_anime_by_id, delete_anime,
+    add_kino, get_kino_by_id, delete_kino,
     add_episode, get_episodes, get_episode, delete_episode,
-    get_stats, log_action, search_local_anime,
+    get_stats, log_action, search_local_kino,
     is_admin as db_is_admin, is_root_admin,
     add_delegated_admin, remove_delegated_admin, list_delegated_admins,
     add_publish_channel, remove_publish_channel, get_publish_channels,
     get_publish_channel, update_publish_channel,
-    get_all_anime, get_total_anime_count,
-    update_anime_fields, set_anime_active,
+    get_all_kino, get_total_kino_count,
+    update_kino_fields, set_kino_active,
     approve_comment, get_pending_comments,
 )
 from utils.keyboards import admin_kb, cancel_kb, admin_ep_list_kb
@@ -32,7 +32,7 @@ async def is_admin(uid: int) -> bool:
     return await db_is_admin(uid)
 
 
-class AddAnimeState(StatesGroup):
+class AddKinoState(StatesGroup):
     title = State()
     genres = State()
     kind = State()
@@ -40,7 +40,7 @@ class AddAnimeState(StatesGroup):
 
 
 class UploadEpState(StatesGroup):
-    select_anime = State()
+    select_kino = State()
     ep_number = State()
     upload_video = State()
 
@@ -57,7 +57,7 @@ class AdminManageState(StatesGroup):
     waiting_remove = State()
 
 
-class EditAnimeState(StatesGroup):
+class EditKinoState(StatesGroup):
     title = State()
     genres = State()
     status = State()
@@ -65,29 +65,29 @@ class EditAnimeState(StatesGroup):
 
 
 
-@router.callback_query(F.data.regexp(r"^anime_kind:(MOVIE|SERIAL)$"))
-async def add_anime_kind(cb: CallbackQuery, state: FSMContext):
+@router.callback_query(F.data.regexp(r"^kino_kind:(MOVIE|SERIAL)$"))
+async def add_kino_kind(cb: CallbackQuery, state: FSMContext):
     if not await is_admin(cb.from_user.id):
         return
 
     kind = cb.data.split(":", 1)[1]
     await state.update_data(kind=kind)
-    await state.set_state(AddAnimeState.cover)
+    await state.set_state(AddKinoState.cover)
     await cb.answer()
     await cb.message.answer(
-        "Endi anime rasmi yuboring yoki <b>⏭ O'tkazib yuborish</b> deb yozing.",
+        "Endi kino rasmi yuboring yoki <b>⏭ O'tkazib yuborish</b> deb yozing.",
         parse_mode="HTML",
         reply_markup=cancel_kb(),
     )
 
 
-@router.message(AddAnimeState.cover, F.photo)
-async def add_anime_cover(msg: Message, state: FSMContext):
+@router.message(AddKinoState.cover, F.photo)
+async def add_kino_cover(msg: Message, state: FSMContext):
     data = await state.get_data()
     await state.clear()
 
     cover_file_id = msg.photo[-1].file_id
-    anime_id = await add_anime({
+    kino_id = await add_kino({
         "title_en": data.get("title", ""),
         "title_jp": "",
         "title_uz": "",
@@ -102,8 +102,8 @@ async def add_anime_cover(msg: Message, state: FSMContext):
     await msg.answer_photo(
         photo=cover_file_id,
         caption=(
-            f"✅ Anime qo'shildi\n"
-            f"🆔 ID: <code>{anime_id}</code>\n"
+            f"✅ Kino qo'shildi\n"
+            f"🆔 ID: <code>{kino_id}</code>\n"
             f"🎌 Nomi: <b>{data.get('title', '?')}</b>\n"
             f"🎭 Janr: {data.get('genres', '-') }\n"
             f"📁 Turi: {data.get('kind', 'SERIAL')}"
@@ -113,8 +113,8 @@ async def add_anime_cover(msg: Message, state: FSMContext):
     )
 
 
-@router.message(AddAnimeState.cover, F.text)
-async def add_anime_skip_cover(msg: Message, state: FSMContext):
+@router.message(AddKinoState.cover, F.text)
+async def add_kino_skip_cover(msg: Message, state: FSMContext):
     if msg.text == "❌ Bekor qilish":
         await state.clear()
         await msg.answer("❌ Bekor", reply_markup=admin_kb())
@@ -126,7 +126,7 @@ async def add_anime_skip_cover(msg: Message, state: FSMContext):
 
     data = await state.get_data()
     await state.clear()
-    anime_id = await add_anime({
+    kino_id = await add_kino({
         "title_en": data.get("title", ""),
         "title_jp": "",
         "title_uz": "",
@@ -138,23 +138,23 @@ async def add_anime_skip_cover(msg: Message, state: FSMContext):
         "added_by": msg.from_user.id,
     })
     await msg.answer(
-        f"✅ Anime qo'shildi\nID: <code>{anime_id}</code>",
+        f"✅ Kino qo'shildi\nID: <code>{kino_id}</code>",
         parse_mode="HTML",
         reply_markup=admin_kb(),
     )
 
 # ===================== Epizod yuklash =====================
-async def show_anime_episodes_for_upload(msg_obj, anime, state: FSMContext, edit=False):
-    anime_id = anime["id"]
-    await state.update_data(anime_id=anime_id)
+async def show_kino_episodes_for_upload(msg_obj, kino, state: FSMContext, edit=False):
+    kino_id = kino["id"]
+    await state.update_data(kino_id=kino_id)
     
-    eps = await get_episodes(anime_id)
+    eps = await get_episodes(kino_id)
     ep_list = ", ".join([str(e["ep_number"]) for e in eps]) if eps else "Yo'q"
     
-    title = anime.get("title_en") or anime.get("title_jp") or "?"
+    title = kino.get("title_en") or kino.get("title_jp") or "?"
     text = (
-        f"🎌 <b>{title}</b> (ID: {anime_id})\n"
-        f"📁 Status: {anime.get('status', 'SERIAL')}\n"
+        f"🎌 <b>{title}</b> (ID: {kino_id})\n"
+        f"📁 Status: {kino.get('status', 'SERIAL')}\n"
         f"📺 Mavjud epizodlar: {ep_list}\n\n"
         "👇 Qanday amal bajaramiz?"
     )
@@ -163,10 +163,10 @@ async def show_anime_episodes_for_upload(msg_obj, anime, state: FSMContext, edit
     from aiogram.types import InlineKeyboardButton
     b = InlineKeyboardBuilder()
     
-    if (anime.get("status") or "").upper() == "MOVIE":
-        b.row(InlineKeyboardButton(text="🎬 Filmni yuklash", callback_data=f"up_movie:{anime_id}"))
+    if (kino.get("status") or "").upper() == "MOVIE":
+        b.row(InlineKeyboardButton(text="🎬 Filmni yuklash", callback_data=f"up_movie:{kino_id}"))
     else:
-        b.row(InlineKeyboardButton(text="➕ Yangi qism yuklash", callback_data=f"up_ep:{anime_id}"))
+        b.row(InlineKeyboardButton(text="➕ Yangi qism yuklash", callback_data=f"up_ep:{kino_id}"))
         
     b.row(InlineKeyboardButton(text="🔙 Orqaga", callback_data="admin_upload_ep"))
     
@@ -194,8 +194,8 @@ async def upload_ep_start(event, state: FSMContext):
             page = int(parts[1])
         await event.answer()
 
-    items = await get_all_anime(page=page, per_page=10, include_inactive=True)
-    total = await get_total_anime_count(include_inactive=True)
+    items = await get_all_kino(page=page, per_page=10, include_inactive=True)
+    total = await get_total_kino_count(include_inactive=True)
     total_pages = max(1, (total + 10 - 1) // 10)
 
     from aiogram.utils.keyboard import InlineKeyboardBuilder
@@ -205,7 +205,7 @@ async def upload_ep_start(event, state: FSMContext):
     for a in items:
         t = a.get("title_en") or a.get("title_jp") or "?"
         t = (t[:35] + "...") if len(t) > 35 else t
-        b.row(InlineKeyboardButton(text=f"📺 {t}", callback_data=f"ep_sel_anime:{a['id']}"))
+        b.row(InlineKeyboardButton(text=f"📺 {t}", callback_data=f"ep_sel_kino:{a['id']}"))
 
     nav = []
     if page > 1:
@@ -218,11 +218,11 @@ async def upload_ep_start(event, state: FSMContext):
 
     text = (
         "📤 <b>Epizod yuklash</b>\n\n"
-        "Quyidagi ro'yxatdan animeni tanlang yoki izlash uchun "
+        "Quyidagi ro'yxatdan kinoni tanlang yoki izlash uchun "
         "uning <b>ID raqamini</b> yoxud <b>nomini</b> tepadagi menyudan kriting:"
     )
     
-    await state.set_state(UploadEpState.select_anime)
+    await state.set_state(UploadEpState.select_kino)
     
     if isinstance(event, Message):
         await event.answer(text, parse_mode="HTML", reply_markup=b.as_markup())
@@ -233,62 +233,62 @@ async def upload_ep_start(event, state: FSMContext):
             await event.message.answer(text, parse_mode="HTML", reply_markup=b.as_markup())
 
 
-@router.message(UploadEpState.select_anime, F.text)
-async def upload_select_anime(msg: Message, state: FSMContext):
+@router.message(UploadEpState.select_kino, F.text)
+async def upload_select_kino(msg: Message, state: FSMContext):
     if msg.text == "❌ Bekor qilish":
         await state.clear()
         await msg.answer("❌ Bekor", reply_markup=admin_kb())
         return
 
     query = msg.text.strip()
-    anime = None
+    kino = None
 
     if query.isdigit():
-        anime = await get_anime_by_id(int(query))
-        if anime:
-            return await show_anime_episodes_for_upload(msg, anime, state)
+        kino = await get_kino_by_id(int(query))
+        if kino:
+            return await show_kino_episodes_for_upload(msg, kino, state)
     else:
-        results = await search_local_anime(query)
+        results = await search_local_kino(query)
         if len(results) == 1:
-            return await show_anime_episodes_for_upload(msg, results[0], state)
+            return await show_kino_episodes_for_upload(msg, results[0], state)
         elif len(results) > 1:
             from aiogram.utils.keyboard import InlineKeyboardBuilder
             from aiogram.types import InlineKeyboardButton
             b = InlineKeyboardBuilder()
             for a in results[:8]:
                 t = a.get("title_en") or "?"
-                b.row(InlineKeyboardButton(text=f"{t} (ID:{a['id']})", callback_data=f"ep_sel_anime:{a['id']}"))
-            await msg.answer("🔍 Bir nechta anime topildi. Qaysi biri?", reply_markup=b.as_markup())
+                b.row(InlineKeyboardButton(text=f"{t} (ID:{a['id']})", callback_data=f"ep_sel_kino:{a['id']}"))
+            await msg.answer("🔍 Bir nechta kino topildi. Qaysi biri?", reply_markup=b.as_markup())
             return
 
     await msg.answer("❌ Topilmadi. Boshqa so'z kiriting yoki ro'yxatdan tanlang:")
 
 
-@router.callback_query(F.data.regexp(r"^ep_sel_anime:\d+$"))
-async def ep_sel_anime_cb(cb: CallbackQuery, state: FSMContext):
+@router.callback_query(F.data.regexp(r"^ep_sel_kino:\d+$"))
+async def ep_sel_kino_cb(cb: CallbackQuery, state: FSMContext):
     if not await is_admin(cb.from_user.id):
         await cb.answer("❌ Ruxsat yo'q", show_alert=True)
         return
 
-    anime_id = int(cb.data.split(":")[1])
-    anime = await get_anime_by_id(anime_id)
-    if not anime:
-        await cb.answer("❌ Anime topilmadi", show_alert=True)
+    kino_id = int(cb.data.split(":")[1])
+    kino = await get_kino_by_id(kino_id)
+    if not kino:
+        await cb.answer("❌ Kino topilmadi", show_alert=True)
         return
         
     await cb.answer()
-    await show_anime_episodes_for_upload(cb.message, anime, state, edit=True)
+    await show_kino_episodes_for_upload(cb.message, kino, state, edit=True)
 
 
 @router.callback_query(F.data.regexp(r"^up_movie:\d+$"))
 async def up_movie_cb(cb: CallbackQuery, state: FSMContext):
-    anime_id = int(cb.data.split(":")[1])
-    existing = await get_episode(anime_id, 1)
+    kino_id = int(cb.data.split(":")[1])
+    existing = await get_episode(kino_id, 1)
     if existing:
         await cb.answer("❗ Bu film uchun video allaqachon yuklangan!\nEskisini o'chirmaguncha yangisini yuklay olmaysiz.", show_alert=True)
         return
         
-    await state.update_data(anime_id=anime_id, ep_number=1)
+    await state.update_data(kino_id=kino_id, ep_number=1)
     await state.set_state(UploadEpState.upload_video)
     await cb.answer()
     await cb.message.answer(
@@ -299,8 +299,8 @@ async def up_movie_cb(cb: CallbackQuery, state: FSMContext):
 
 @router.callback_query(F.data.regexp(r"^up_ep:\d+$"))
 async def up_ep_cb(cb: CallbackQuery, state: FSMContext):
-    anime_id = int(cb.data.split(":")[1])
-    await state.update_data(anime_id=anime_id)
+    kino_id = int(cb.data.split(":")[1])
+    await state.update_data(kino_id=kino_id)
     await state.set_state(UploadEpState.ep_number)
     await cb.answer()
     await cb.message.answer(
@@ -322,11 +322,11 @@ async def upload_ep_number(msg: Message, state: FSMContext):
 
     ep_num = int(msg.text)
     data = await state.get_data()
-    anime_id = data.get("anime_id")
+    kino_id = data.get("kino_id")
 
-    existing = await get_episode(anime_id, ep_num)
+    existing = await get_episode(kino_id, ep_num)
     if existing:
-        await msg.answer(f"❗ Bu animeda {ep_num}-qism allaqachon mavjud!\nBoshqa raqam kiriting yoki avval eski qismni o'chiring.", reply_markup=cancel_kb())
+        await msg.answer(f"❗ Bu kinoda {ep_num}-qism allaqachon mavjud!\nBoshqa raqam kiriting yoki avval eski qismni o'chiring.", reply_markup=cancel_kb())
         return
 
     await state.update_data(ep_number=ep_num)
@@ -339,11 +339,11 @@ async def receive_video(msg: Message, state: FSMContext):
     data = await state.get_data()
     await state.clear()
 
-    anime_id = data.get("anime_id")
+    kino_id = data.get("kino_id")
     ep_number = data.get("ep_number", 1)
-    anime = await get_anime_by_id(anime_id)
-    if not anime:
-        await msg.answer("❌ Anime topilmadi", reply_markup=admin_kb())
+    kino = await get_kino_by_id(kino_id)
+    if not kino:
+        await msg.answer("❌ Kino topilmadi", reply_markup=admin_kb())
         return
 
     # Accept both video and document
@@ -360,7 +360,7 @@ async def receive_video(msg: Message, state: FSMContext):
         return
 
     await add_episode({
-        "anime_id": anime_id,
+        "kino_id": kino_id,
         "ep_number": ep_number,
         "title": f"{ep_number}-qism",
         "file_id": file_id,
@@ -372,10 +372,10 @@ async def receive_video(msg: Message, state: FSMContext):
         "added_by": msg.from_user.id,
     })
 
-    title = html.escape(anime.get("title_en") or "Anime")
-    genres = html.escape(anime.get("genres") or "-")
-    kind = (anime.get("status") or "SERIAL").upper()
-    cover = anime.get("cover_image") or ""
+    title = html.escape(kino.get("title_en") or "Kino")
+    genres = html.escape(kino.get("genres") or "-")
+    kind = (kino.get("status") or "SERIAL").upper()
+    cover = kino.get("cover_image") or ""
 
     # Adminga faqat rasmli javob (talab bo'yicha)
     if cover:
@@ -383,7 +383,7 @@ async def receive_video(msg: Message, state: FSMContext):
             photo=cover,
             caption=(
                 f"✅ Yuklandi\n"
-                f"🆔 Anime ID: <code>{anime_id}</code>\n"
+                f"🆔 Kino ID: <code>{kino_id}</code>\n"
                 f"🎌 {title}\n"
                 f"🎭 {genres}\n"
                 f"📁 {kind}\n"
@@ -394,7 +394,7 @@ async def receive_video(msg: Message, state: FSMContext):
         )
     else:
         await msg.answer(
-            f"✅ Yuklandi\nAnime ID: {anime_id}\nQism: {ep_number}",
+            f"✅ Yuklandi\nKino ID: {kino_id}\nQism: {ep_number}",
             reply_markup=admin_kb(),
         )
 
@@ -404,7 +404,7 @@ async def receive_video(msg: Message, state: FSMContext):
         await msg.answer("ℹ️ Ulangan kanal yo'q. '📡 Kanallar' orqali qo'shing.")
     else:
         me = await msg.bot.get_me()
-        deep_link = f"https://t.me/{me.username}?start=anime_{anime_id}"
+        deep_link = f"https://t.me/{me.username}?start=kino_{kino_id}"
 
         from aiogram.utils.keyboard import InlineKeyboardBuilder
         from aiogram.types import InlineKeyboardButton
@@ -448,7 +448,7 @@ async def receive_video(msg: Message, state: FSMContext):
 
         await msg.answer(f"📡 Kanallarga yuborildi: ✅ {sent_ok} | ❌ {sent_fail}")
 
-    await log_action(msg.from_user.id, "upload_ep", f"{anime_id}:{ep_number}")
+    await log_action(msg.from_user.id, "upload_ep", f"{kino_id}:{ep_number}")
 
 
 # ===================== Kanal boshqaruvi =====================
@@ -753,16 +753,16 @@ async def admin_remove_user_finish(msg: Message, state: FSMContext):
     await msg.answer(f"✅ {uid} adminlikdan olindi", reply_markup=admin_kb())
 
 
-# ===================== Epizod / anime boshqaruvi =====================
+# ===================== Epizod / kino boshqaruvi =====================
 @router.callback_query(F.data.regexp(r"^manage_eps:\d+$"))
 async def manage_eps(cb: CallbackQuery):
     if not await is_admin(cb.from_user.id):
         return
 
-    anime_id = int(cb.data.split(":")[1])
-    episodes = await get_episodes(anime_id)
-    anime = await get_anime_by_id(anime_id)
-    title = (anime or {}).get("title_en", "Anime")
+    kino_id = int(cb.data.split(":")[1])
+    episodes = await get_episodes(kino_id)
+    kino = await get_kino_by_id(kino_id)
+    title = (kino or {}).get("title_en", "Kino")
 
     await cb.answer()
     if not episodes:
@@ -771,7 +771,7 @@ async def manage_eps(cb: CallbackQuery):
 
     await cb.message.answer(
         f"📋 {title} epizodlari ({len(episodes)})",
-        reply_markup=admin_ep_list_kb(episodes, anime_id),
+        reply_markup=admin_ep_list_kb(episodes, kino_id),
     )
 
 
@@ -780,14 +780,14 @@ async def del_ep_confirm(cb: CallbackQuery):
     if not await is_admin(cb.from_user.id):
         return
 
-    _, anime_id, ep_num = cb.data.split(":")
-    await delete_episode(int(anime_id), int(ep_num))
+    _, kino_id, ep_num = cb.data.split(":")
+    await delete_episode(int(kino_id), int(ep_num))
     await cb.answer(f"✅ {ep_num}-qism o'chirildi")
 
 
-# ===================== Anime ro'yxati va boshqaruvi =====================
-@router.callback_query(F.data.regexp(r"^admin_anime_list(?::\d+)?$"))
-async def admin_anime_list(cb: CallbackQuery):
+# ===================== Kino ro'yxati va boshqaruvi =====================
+@router.callback_query(F.data.regexp(r"^admin_kino_list(?::\d+)?$"))
+async def admin_kino_list(cb: CallbackQuery):
     if not await is_admin(cb.from_user.id):
         await cb.answer("❌ Ruxsat yo'q", show_alert=True)
         return
@@ -796,8 +796,8 @@ async def admin_anime_list(cb: CallbackQuery):
     if ":" in cb.data:
         page = int(cb.data.split(":")[1])
 
-    items = await get_all_anime(page=page, per_page=10, include_inactive=True)
-    total = await get_total_anime_count(include_inactive=True)
+    items = await get_all_kino(page=page, per_page=10, include_inactive=True)
+    total = await get_total_kino_count(include_inactive=True)
     total_pages = max(1, (total + 10 - 1) // 10)
 
     from aiogram.utils.keyboard import InlineKeyboardBuilder
@@ -809,71 +809,71 @@ async def admin_anime_list(cb: CallbackQuery):
         t = (t[:35] + "...") if len(t) > 35 else t
         ep_count = a.get("total_ep", 0)
         status = "🟢" if int(a.get("is_active", 1) or 0) else "🔴"
-        b.row(InlineKeyboardButton(text=f"{status} {t} ({ep_count} ep)", callback_data=f"admin_anime_detail:{a['id']}"))
+        b.row(InlineKeyboardButton(text=f"{status} {t} ({ep_count} ep)", callback_data=f"admin_kino_detail:{a['id']}"))
 
     # Sahifalash
     nav = []
     if page > 1:
-        nav.append(InlineKeyboardButton(text="⬅️ Oldingi", callback_data=f"admin_anime_list:{page-1}"))
+        nav.append(InlineKeyboardButton(text="⬅️ Oldingi", callback_data=f"admin_kino_list:{page-1}"))
     nav.append(InlineKeyboardButton(text=f"📄 {page}/{total_pages}", callback_data="noop"))
     if page < total_pages:
-        nav.append(InlineKeyboardButton(text="Keyingi ➡️", callback_data=f"admin_anime_list:{page+1}"))
+        nav.append(InlineKeyboardButton(text="Keyingi ➡️", callback_data=f"admin_kino_list:{page+1}"))
     if nav:
         b.row(*nav)
 
     await cb.answer()
     await cb.message.answer(
-        f"📋 <b>Anime ro'yxati</b> — {total} ta\n\nAnime tanlang:",
+        f"📋 <b>Kino ro'yxati</b> — {total} ta\n\nKino tanlang:",
         parse_mode="HTML",
         reply_markup=b.as_markup()
     )
 
 
-@router.callback_query(F.data.regexp(r"^admin_anime_detail:\d+$"))
-async def admin_anime_detail(cb: CallbackQuery):
+@router.callback_query(F.data.regexp(r"^admin_kino_detail:\d+$"))
+async def admin_kino_detail(cb: CallbackQuery):
     if not await is_admin(cb.from_user.id):
         return
 
-    anime_id = int(cb.data.split(":")[1])
-    anime = await get_anime_by_id(anime_id)
+    kino_id = int(cb.data.split(":")[1])
+    kino = await get_kino_by_id(kino_id)
 
-    if not anime:
-        await cb.answer("❌ Anime topilmadi", show_alert=True)
+    if not kino:
+        await cb.answer("❌ Kino topilmadi", show_alert=True)
         return
 
-    episodes = await get_episodes(anime_id)
+    episodes = await get_episodes(kino_id)
     ep_count = len(episodes)
 
-    title = anime.get("title_en") or anime.get("title_jp") or "?"
-    genres = anime.get("genres") or "N/A"
-    status = anime.get("status") or "N/A"
+    title = kino.get("title_en") or kino.get("title_jp") or "?"
+    genres = kino.get("genres") or "N/A"
+    status = kino.get("status") or "N/A"
 
     from aiogram.utils.keyboard import InlineKeyboardBuilder
     from aiogram.types import InlineKeyboardButton
 
     b = InlineKeyboardBuilder()
-    b.row(InlineKeyboardButton(text="✏️ Nomi", callback_data=f"edit_anime_title:{anime_id}"))
-    b.row(InlineKeyboardButton(text="🎭 Janr", callback_data=f"edit_anime_genres:{anime_id}"))
-    b.row(InlineKeyboardButton(text="📁 Turi (MOVIE/SERIAL)", callback_data=f"edit_anime_status:{anime_id}"))
-    b.row(InlineKeyboardButton(text="🖼 Rasm", callback_data=f"edit_anime_cover:{anime_id}"))
-    b.row(InlineKeyboardButton(text="📤 Epizod yuklash", callback_data=f"upload_ep_for:{anime_id}"))
-    b.row(InlineKeyboardButton(text="📋 Epizodlar", callback_data=f"manage_eps:{anime_id}"))
-    if int(anime.get("is_active", 1) or 0):
-        b.row(InlineKeyboardButton(text="🗑 Animeni o'chirish", callback_data=f"del_anime:{anime_id}"))
+    b.row(InlineKeyboardButton(text="✏️ Nomi", callback_data=f"edit_kino_title:{kino_id}"))
+    b.row(InlineKeyboardButton(text="🎭 Janr", callback_data=f"edit_kino_genres:{kino_id}"))
+    b.row(InlineKeyboardButton(text="📁 Turi (MOVIE/SERIAL)", callback_data=f"edit_kino_status:{kino_id}"))
+    b.row(InlineKeyboardButton(text="🖼 Rasm", callback_data=f"edit_kino_cover:{kino_id}"))
+    b.row(InlineKeyboardButton(text="📤 Epizod yuklash", callback_data=f"upload_ep_for:{kino_id}"))
+    b.row(InlineKeyboardButton(text="📋 Epizodlar", callback_data=f"manage_eps:{kino_id}"))
+    if int(kino.get("is_active", 1) or 0):
+        b.row(InlineKeyboardButton(text="🗑 Kinoni o'chirish", callback_data=f"del_kino:{kino_id}"))
     else:
-        b.row(InlineKeyboardButton(text="♻️ Qayta tiklash", callback_data=f"restore_anime:{anime_id}"))
-    b.row(InlineKeyboardButton(text="🔙 Orqaga", callback_data="admin_anime_list"))
+        b.row(InlineKeyboardButton(text="♻️ Qayta tiklash", callback_data=f"restore_kino:{kino_id}"))
+    b.row(InlineKeyboardButton(text="🔙 Orqaga", callback_data="admin_kino_list"))
 
     text = (
         f"🎌 <b>{title}</b>\n\n"
-        f"🆔 ID: <code>{anime_id}</code>\n"
+        f"🆔 ID: <code>{kino_id}</code>\n"
         f"🎭 Janr: {genres}\n"
         f"📁 Status: {status}\n"
-        f"🔘 Holat: {'Aktiv' if int(anime.get('is_active', 1) or 0) else 'Noaktiv'}\n"
+        f"🔘 Holat: {'Aktiv' if int(kino.get('is_active', 1) or 0) else 'Noaktiv'}\n"
         f"📺 Epizodlar: <b>{ep_count}</b> ta\n"
     )
 
-    cover = anime.get("cover_image")
+    cover = kino.get("cover_image")
 
     await cb.answer()
     if cover:
@@ -883,171 +883,171 @@ async def admin_anime_detail(cb: CallbackQuery):
 
 
 @router.callback_query(F.data.regexp(r"^upload_ep_for:\d+$"))
-async def upload_ep_for_anime(cb: CallbackQuery, state: FSMContext):
+async def upload_ep_for_kino(cb: CallbackQuery, state: FSMContext):
     if not await is_admin(cb.from_user.id):
         return
 
-    anime_id = int(cb.data.split(":")[1])
-    anime = await get_anime_by_id(anime_id)
+    kino_id = int(cb.data.split(":")[1])
+    kino = await get_kino_by_id(kino_id)
 
-    if not anime:
-        await cb.answer("❌ Anime topilmadi", show_alert=True)
+    if not kino:
+        await cb.answer("❌ Kino topilmadi", show_alert=True)
         return
 
-    await state.update_data(anime_id=anime_id)
+    await state.update_data(kino_id=kino_id)
     await state.set_state(UploadEpState.ep_number)
     await cb.answer()
     await cb.message.answer("Epizod raqamini yuboring:", reply_markup=cancel_kb())
 
 
-@router.callback_query(F.data.regexp(r"^del_anime:\d+$"))
-async def del_anime_confirm(cb: CallbackQuery):
+@router.callback_query(F.data.regexp(r"^del_kino:\d+$"))
+async def del_kino_confirm(cb: CallbackQuery):
     if not await is_admin(cb.from_user.id):
         return
 
-    anime_id = int(cb.data.split(":")[1])
-    anime = await get_anime_by_id(anime_id)
+    kino_id = int(cb.data.split(":")[1])
+    kino = await get_kino_by_id(kino_id)
 
     from aiogram.utils.keyboard import InlineKeyboardBuilder
     from aiogram.types import InlineKeyboardButton
 
     b = InlineKeyboardBuilder()
     b.row(
-        InlineKeyboardButton(text="✅ Ha, o'chirish", callback_data=f"confirm_del_anime:{anime_id}"),
-        InlineKeyboardButton(text="❌ Bekor", callback_data="admin_anime_list")
+        InlineKeyboardButton(text="✅ Ha, o'chirish", callback_data=f"confirm_del_kino:{kino_id}"),
+        InlineKeyboardButton(text="❌ Bekor", callback_data="admin_kino_list")
     )
 
-    title = anime.get("title_en") or anime.get("title_jp") or "?"
+    title = kino.get("title_en") or kino.get("title_jp") or "?"
     await cb.answer()
     await cb.message.answer(
         f"⚠️ <b>Ishonchingiz komilmi?</b>\n\n"
         f"🎌 {title}\n"
-        f"🆔 ID: {anime_id}\n\n"
-        f"Bu anime va barcha epizodlari o'chiriladi!",
+        f"🆔 ID: {kino_id}\n\n"
+        f"Bu kino va barcha epizodlari o'chiriladi!",
         parse_mode="HTML",
         reply_markup=b.as_markup()
     )
 
 
-@router.callback_query(F.data.regexp(r"^confirm_del_anime:\d+$"))
-async def del_anime_execute(cb: CallbackQuery):
+@router.callback_query(F.data.regexp(r"^confirm_del_kino:\d+$"))
+async def del_kino_execute(cb: CallbackQuery):
     if not await is_admin(cb.from_user.id):
         return
 
-    anime_id = int(cb.data.split(":")[1])
-    anime = await get_anime_by_id(anime_id)
-    title = anime.get("title_en") or anime.get("title_jp") or "?" if anime else "Anime"
+    kino_id = int(cb.data.split(":")[1])
+    kino = await get_kino_by_id(kino_id)
+    title = kino.get("title_en") or kino.get("title_jp") or "?" if kino else "Kino"
 
-    await delete_anime(anime_id)
+    await delete_kino(kino_id)
     await cb.answer(f"✅ {title} o'chirildi", show_alert=True)
     await cb.message.delete()
 
-    # Anime ro'yxatiga qaytish
+    # Kino ro'yxatiga qaytish
     from aiogram.utils.keyboard import InlineKeyboardBuilder
     from aiogram.types import InlineKeyboardButton
 
-    items = await get_all_anime(page=1, per_page=10, include_inactive=True)
-    total = await get_total_anime_count(include_inactive=True)
+    items = await get_all_kino(page=1, per_page=10, include_inactive=True)
+    total = await get_total_kino_count(include_inactive=True)
 
     b = InlineKeyboardBuilder()
     for a in items:
         t = a.get("title_en") or a.get("title_jp") or "?"
-        b.row(InlineKeyboardButton(text=f"🎌 {t}", callback_data=f"admin_anime_detail:{a['id']}"))
+        b.row(InlineKeyboardButton(text=f"🎌 {t}", callback_data=f"admin_kino_detail:{a['id']}"))
 
     if total > 10:
-        b.row(InlineKeyboardButton(text="➡️ Keyingi", callback_data="admin_anime_list:2"))
+        b.row(InlineKeyboardButton(text="➡️ Keyingi", callback_data="admin_kino_list:2"))
 
     await cb.message.answer(
-        f"📋 <b>Anime ro'yxati</b> — {total} ta\n\nAnime tanlang:",
+        f"📋 <b>Kino ro'yxati</b> — {total} ta\n\nKino tanlang:",
         parse_mode="HTML",
         reply_markup=b.as_markup()
     )
 
 
-@router.callback_query(F.data.regexp(r"^restore_anime:\d+$"))
-async def restore_anime_execute(cb: CallbackQuery):
+@router.callback_query(F.data.regexp(r"^restore_kino:\d+$"))
+async def restore_kino_execute(cb: CallbackQuery):
     if not await is_admin(cb.from_user.id):
         return
 
-    anime_id = int(cb.data.split(":")[1])
-    await set_anime_active(anime_id, 1)
-    await cb.answer("✅ Anime qayta tiklandi")
-    await admin_anime_detail(cb)
+    kino_id = int(cb.data.split(":")[1])
+    await set_kino_active(kino_id, 1)
+    await cb.answer("✅ Kino qayta tiklandi")
+    await admin_kino_detail(cb)
 
 
-@router.callback_query(F.data.regexp(r"^edit_anime_title:\d+$"))
-async def edit_anime_title_start(cb: CallbackQuery, state: FSMContext):
+@router.callback_query(F.data.regexp(r"^edit_kino_title:\d+$"))
+async def edit_kino_title_start(cb: CallbackQuery, state: FSMContext):
     if not await is_admin(cb.from_user.id):
         return
-    anime_id = int(cb.data.split(":")[1])
-    await state.set_state(EditAnimeState.title)
-    await state.update_data(anime_id=anime_id)
+    kino_id = int(cb.data.split(":")[1])
+    await state.set_state(EditKinoState.title)
+    await state.update_data(kino_id=kino_id)
     await cb.answer()
-    await cb.message.answer("Yangi anime nomini yuboring:", reply_markup=cancel_kb())
+    await cb.message.answer("Yangi kino nomini yuboring:", reply_markup=cancel_kb())
 
 
-@router.message(EditAnimeState.title, F.text)
-async def edit_anime_title_finish(msg: Message, state: FSMContext):
+@router.message(EditKinoState.title, F.text)
+async def edit_kino_title_finish(msg: Message, state: FSMContext):
     if msg.text == "❌ Bekor qilish":
         await state.clear()
         await msg.answer("❌ Bekor", reply_markup=admin_kb())
         return
     data = await state.get_data()
-    anime_id = int(data.get("anime_id"))
-    await update_anime_fields(anime_id, title_en=msg.text.strip())
+    kino_id = int(data.get("kino_id"))
+    await update_kino_fields(kino_id, title_en=msg.text.strip())
     await state.clear()
 
     from aiogram.utils.keyboard import InlineKeyboardBuilder
     from aiogram.types import InlineKeyboardButton
     b = InlineKeyboardBuilder()
-    b.row(InlineKeyboardButton(text="🔙 Anime panelga qaytish", callback_data=f"admin_anime_detail:{anime_id}"))
+    b.row(InlineKeyboardButton(text="🔙 Kino panelga qaytish", callback_data=f"admin_kino_detail:{kino_id}"))
     await msg.answer("✅ Nom yangilandi", reply_markup=admin_kb())
-    await msg.answer("👇 Anime panelga qaytish:", reply_markup=b.as_markup())
+    await msg.answer("👇 Kino panelga qaytish:", reply_markup=b.as_markup())
 
 
-@router.callback_query(F.data.regexp(r"^edit_anime_genres:\d+$"))
-async def edit_anime_genres_start(cb: CallbackQuery, state: FSMContext):
+@router.callback_query(F.data.regexp(r"^edit_kino_genres:\d+$"))
+async def edit_kino_genres_start(cb: CallbackQuery, state: FSMContext):
     if not await is_admin(cb.from_user.id):
         return
-    anime_id = int(cb.data.split(":")[1])
-    await state.set_state(EditAnimeState.genres)
-    await state.update_data(anime_id=anime_id)
+    kino_id = int(cb.data.split(":")[1])
+    await state.set_state(EditKinoState.genres)
+    await state.update_data(kino_id=kino_id)
     await cb.answer()
     await cb.message.answer("Yangi janrni yuboring (vergul bilan):", reply_markup=cancel_kb())
 
 
-@router.message(EditAnimeState.genres, F.text)
-async def edit_anime_genres_finish(msg: Message, state: FSMContext):
+@router.message(EditKinoState.genres, F.text)
+async def edit_kino_genres_finish(msg: Message, state: FSMContext):
     if msg.text == "❌ Bekor qilish":
         await state.clear()
         await msg.answer("❌ Bekor", reply_markup=admin_kb())
         return
     data = await state.get_data()
-    anime_id = int(data.get("anime_id"))
-    await update_anime_fields(anime_id, genres=msg.text.strip())
+    kino_id = int(data.get("kino_id"))
+    await update_kino_fields(kino_id, genres=msg.text.strip())
     await state.clear()
 
     from aiogram.utils.keyboard import InlineKeyboardBuilder
     from aiogram.types import InlineKeyboardButton
     b = InlineKeyboardBuilder()
-    b.row(InlineKeyboardButton(text="🔙 Anime panelga qaytish", callback_data=f"admin_anime_detail:{anime_id}"))
+    b.row(InlineKeyboardButton(text="🔙 Kino panelga qaytish", callback_data=f"admin_kino_detail:{kino_id}"))
     await msg.answer("✅ Janr yangilandi", reply_markup=admin_kb())
-    await msg.answer("👇 Anime panelga qaytish:", reply_markup=b.as_markup())
+    await msg.answer("👇 Kino panelga qaytish:", reply_markup=b.as_markup())
 
 
-@router.callback_query(F.data.regexp(r"^edit_anime_status:\d+$"))
-async def edit_anime_status_start(cb: CallbackQuery, state: FSMContext):
+@router.callback_query(F.data.regexp(r"^edit_kino_status:\d+$"))
+async def edit_kino_status_start(cb: CallbackQuery, state: FSMContext):
     if not await is_admin(cb.from_user.id):
         return
-    anime_id = int(cb.data.split(":")[1])
-    await state.set_state(EditAnimeState.status)
-    await state.update_data(anime_id=anime_id)
+    kino_id = int(cb.data.split(":")[1])
+    await state.set_state(EditKinoState.status)
+    await state.update_data(kino_id=kino_id)
     await cb.answer()
     await cb.message.answer("Turi yuboring: MOVIE yoki SERIAL", reply_markup=cancel_kb())
 
 
-@router.message(EditAnimeState.status, F.text)
-async def edit_anime_status_finish(msg: Message, state: FSMContext):
+@router.message(EditKinoState.status, F.text)
+async def edit_kino_status_finish(msg: Message, state: FSMContext):
     if msg.text == "❌ Bekor qilish":
         await state.clear()
         await msg.answer("❌ Bekor", reply_markup=admin_kb())
@@ -1059,46 +1059,46 @@ async def edit_anime_status_finish(msg: Message, state: FSMContext):
         return
 
     data = await state.get_data()
-    anime_id = int(data.get("anime_id"))
-    await update_anime_fields(anime_id, status=status)
+    kino_id = int(data.get("kino_id"))
+    await update_kino_fields(kino_id, status=status)
     await state.clear()
 
     from aiogram.utils.keyboard import InlineKeyboardBuilder
     from aiogram.types import InlineKeyboardButton
     b = InlineKeyboardBuilder()
-    b.row(InlineKeyboardButton(text="🔙 Anime panelga qaytish", callback_data=f"admin_anime_detail:{anime_id}"))
+    b.row(InlineKeyboardButton(text="🔙 Kino panelga qaytish", callback_data=f"admin_kino_detail:{kino_id}"))
     await msg.answer("✅ Tur yangilandi", reply_markup=admin_kb())
-    await msg.answer("👇 Anime panelga qaytish:", reply_markup=b.as_markup())
+    await msg.answer("👇 Kino panelga qaytish:", reply_markup=b.as_markup())
 
 
-@router.callback_query(F.data.regexp(r"^edit_anime_cover:\d+$"))
-async def edit_anime_cover_start(cb: CallbackQuery, state: FSMContext):
+@router.callback_query(F.data.regexp(r"^edit_kino_cover:\d+$"))
+async def edit_kino_cover_start(cb: CallbackQuery, state: FSMContext):
     if not await is_admin(cb.from_user.id):
         return
-    anime_id = int(cb.data.split(":")[1])
-    await state.set_state(EditAnimeState.cover)
-    await state.update_data(anime_id=anime_id)
+    kino_id = int(cb.data.split(":")[1])
+    await state.set_state(EditKinoState.cover)
+    await state.update_data(kino_id=kino_id)
     await cb.answer()
     await cb.message.answer("Yangi rasm yuboring:", reply_markup=cancel_kb())
 
 
-@router.message(EditAnimeState.cover, F.photo)
-async def edit_anime_cover_finish(msg: Message, state: FSMContext):
+@router.message(EditKinoState.cover, F.photo)
+async def edit_kino_cover_finish(msg: Message, state: FSMContext):
     data = await state.get_data()
-    anime_id = int(data.get("anime_id"))
-    await update_anime_fields(anime_id, cover_image=msg.photo[-1].file_id)
+    kino_id = int(data.get("kino_id"))
+    await update_kino_fields(kino_id, cover_image=msg.photo[-1].file_id)
     await state.clear()
 
     from aiogram.utils.keyboard import InlineKeyboardBuilder
     from aiogram.types import InlineKeyboardButton
     b = InlineKeyboardBuilder()
-    b.row(InlineKeyboardButton(text="🔙 Anime panelga qaytish", callback_data=f"admin_anime_detail:{anime_id}"))
+    b.row(InlineKeyboardButton(text="🔙 Kino panelga qaytish", callback_data=f"admin_kino_detail:{kino_id}"))
     await msg.answer("✅ Rasm yangilandi", reply_markup=admin_kb())
-    await msg.answer("👇 Anime panelga qaytish:", reply_markup=b.as_markup())
+    await msg.answer("👇 Kino panelga qaytish:", reply_markup=b.as_markup())
 
 
-@router.message(EditAnimeState.cover, F.text)
-async def edit_anime_cover_text(msg: Message, state: FSMContext):
+@router.message(EditKinoState.cover, F.text)
+async def edit_kino_cover_text(msg: Message, state: FSMContext):
     if msg.text == "❌ Bekor qilish":
         await state.clear()
         await msg.answer("❌ Bekor", reply_markup=admin_kb())
@@ -1116,30 +1116,30 @@ async def subscribe_settings_menu(cb: CallbackQuery):
     await channels_panel(cb)
 
 
-# ===================== Anime qo'shish (start) =====================
-@router.message(F.text == "➕ Anime qo'shish")
-async def add_anime_start(msg: Message, state: FSMContext):
+# ===================== Kino qo'shish (start) =====================
+@router.message(F.text == "➕ Kino qo'shish")
+async def add_kino_start(msg: Message, state: FSMContext):
     if not await is_admin(msg.from_user.id):
         return
 
-    await state.set_state(AddAnimeState.title)
-    await msg.answer("🌟 Anime nomini yozing (inglizcha):", reply_markup=cancel_kb())
+    await state.set_state(AddKinoState.title)
+    await msg.answer("🌟 Kino nomini yozing (inglizcha):", reply_markup=cancel_kb())
 
 
-@router.message(AddAnimeState.title, F.text)
-async def add_anime_title(msg: Message, state: FSMContext):
+@router.message(AddKinoState.title, F.text)
+async def add_kino_title(msg: Message, state: FSMContext):
     if msg.text == "❌ Bekor qilish":
         await state.clear()
         await msg.answer("❌ Bekor", reply_markup=admin_kb())
         return
 
     await state.update_data(title=msg.text.strip())
-    await state.set_state(AddAnimeState.genres)
+    await state.set_state(AddKinoState.genres)
     await msg.answer("🎭 Janr yozing (vergul bilan):\nMisol: Action, Adventure, Fantasy")
 
 
-@router.message(AddAnimeState.genres, F.text)
-async def add_anime_genres(msg: Message, state: FSMContext):
+@router.message(AddKinoState.genres, F.text)
+async def add_kino_genres(msg: Message, state: FSMContext):
     if msg.text == "❌ Bekor qilish":
         await state.clear()
         await msg.answer("❌ Bekor", reply_markup=admin_kb())
@@ -1152,8 +1152,8 @@ async def add_anime_genres(msg: Message, state: FSMContext):
 
     b = InlineKeyboardBuilder()
     b.row(
-        InlineKeyboardButton(text="🎥 Film (MOVIE)", callback_data="anime_kind:MOVIE"),
-        InlineKeyboardButton(text="📺 Serial", callback_data="anime_kind:SERIAL"),
+        InlineKeyboardButton(text="🎥 Film (MOVIE)", callback_data="kino_kind:MOVIE"),
+        InlineKeyboardButton(text="📺 Serial", callback_data="kino_kind:SERIAL"),
     )
     await msg.answer("📁 Turini tanlang:", reply_markup=b.as_markup())
 
@@ -1170,7 +1170,7 @@ async def admin_panel(msg: Message):
         "📊 <b>Admin panel</b>\n\n"
         f"👥 Foydalanuvchilar: <b>{stats['total_users']}</b>\n"
         f"📅 Bugungi faollar: <b>{stats['today_users']}</b>\n"
-        f"🌟 Animalar: <b>{stats['total_anime']}</b>\n"
+        f"🌟 Animalar: <b>{stats['total_kino']}</b>\n"
         f"📺 Epizodlar: <b>{stats['total_episodes']}</b>\n"
         f"👁 Ko'rishlar: <b>{stats['total_views']}</b>\n"
         f"❤️ Sevimlilar: <b>{stats['total_favorites']}</b>\n"
@@ -1182,7 +1182,7 @@ async def admin_panel(msg: Message):
     from aiogram.types import InlineKeyboardButton
 
     b = InlineKeyboardBuilder()
-    b.row(InlineKeyboardButton(text="📋 Anime ro'yxati", callback_data="admin_anime_list"))
+    b.row(InlineKeyboardButton(text="📋 Kino ro'yxati", callback_data="admin_kino_list"))
     b.row(InlineKeyboardButton(text="📤 Epizod yuklash", callback_data="admin_upload_ep"))
     b.row(InlineKeyboardButton(text="📡 Kanallar", callback_data="admin_channels"))
     b.row(InlineKeyboardButton(text="💬 Tasdiqlanmagan izohlar", callback_data="admin_pending_comments"))
@@ -1209,10 +1209,10 @@ async def admin_pending_comments_list(cb: CallbackQuery):
     from utils.keyboards import admin_comment_kb
     for c in comments[:10]:
         name = c.get("first_name") or "Anonim"
-        title = c.get("title_en") or "Anime"
+        title = c.get("title_en") or "Kino"
         text = (
             f"💬 <b>Izoh tasdiqlash</b>\n\n"
-            f"🌟 Anime: {html.escape(title)}\n"
+            f"🌟 Kino: {html.escape(title)}\n"
             f"👤 {html.escape(name)}\n\n"
             f"📝 {html.escape(c['text'][:300])}"
         )

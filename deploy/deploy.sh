@@ -1,10 +1,10 @@
 #!/bin/bash
 # ============================================
-# 🎌 Anime Bot — Serverda yangilash skripti
+# 🎌 Kino Bot — Serverda yangilash skripti
 # ============================================
 # Ishlatish: bash deploy.sh
 #
-# ⚠ MUHIM: anime_pro.db (ma'lumotlar bazasi) 
+# ⚠ MUHIM: kino_pro.db (ma'lumotlar bazasi) 
 # .gitignore da bo'lgani uchun git pull uni 
 # O'CHIRMAYDI. Xavfsiz!
 # ============================================
@@ -23,19 +23,19 @@ echo "📦 Paketlar tekshirilmoqda..."
 pip install -r requirements.txt --quiet
 
 # 3. Botni qayta ishga tushirish (systemd bilan)
-if systemctl is-active --quiet anime_bot 2>/dev/null; then
+if systemctl is-active --quiet kino_bot 2>/dev/null; then
     echo "🔁 Bot qayta ishga tushirilmoqda (systemd)..."
-    sudo systemctl restart anime_bot
+    sudo systemctl restart kino_bot
     echo "✅ Bot qayta ishga tushdi!"
-    sudo systemctl status anime_bot --no-pager
+    sudo systemctl status kino_bot --no-pager
 else
     echo "ℹ️  systemd service topilmadi."
     echo "   Qo'lda ishga tushirish: python bot.py"
     echo ""
     echo "   Systemd service yaratish uchun:"
-    echo "   sudo cp deploy/anime_bot.service /etc/systemd/system/"
-    echo "   sudo systemctl enable anime_bot"
-    echo "   sudo systemctl start anime_bot"
+    echo "   sudo cp deploy/kino_bot.service /etc/systemd/system/"
+    echo "   sudo systemctl enable kino_bot"
+    echo "   sudo systemctl start kino_bot"
 fi
 
 echo ""

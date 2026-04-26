@@ -16,16 +16,16 @@ class OpenByIdState(StatesGroup):
 
 
 WELCOME = (
-    "🎌 <b>Anime Bot</b>\n\n"
+    "🎌 <b>Kino Bot</b>\n\n"
     "Salom, <b>{name}</b>! 👋\n"
-    "Anime ko'rish uchun qidiruvdan yoki ID orqali foydalaning."
+    "Kino ko'rish uchun qidiruvdan yoki ID orqali foydalaning."
 )
 
 HELP = (
     "🆘 <b>Yordam</b>\n\n"
     "🔍 <b>Qidirish</b> — nom bo'yicha qidirish\n"
-    "🎬 <b>Barcha animelar</b> — katalog\n"
-    "🆔 <b>ID bo'yicha ochish</b> — aniq anime ochish\n"
+    "🎬 <b>Barcha kinolar</b> — katalog\n"
+    "🆔 <b>ID bo'yicha ochish</b> — aniq kino ochish\n"
 )
 
 
@@ -49,13 +49,13 @@ async def start(msg: Message):
     )
     await log_action(msg.from_user.id, "start")
 
-    # Deep-link: anime_12
-    if deep.startswith("anime_"):
-        from handlers.anime import show_local_anime
+    # Deep-link: kino_12
+    if deep.startswith("kino_"):
+        from handlers.kino import show_local_kino
 
         tail = deep.split("_", 1)[1]
         if tail.isdigit():
-            await show_local_anime(msg, int(tail), msg.from_user.id)
+            await show_local_kino(msg, int(tail), msg.from_user.id)
             await msg.answer("👇 Menyu:", reply_markup=await get_main_kb(msg.from_user.id))
             return
 
@@ -84,7 +84,7 @@ async def help_cmd(msg: Message):
 @router.message(F.text == "🆔 ID bo'yicha ochish")
 async def open_by_id_prompt(msg: Message, state: FSMContext):
     await state.set_state(OpenByIdState.waiting)
-    await msg.answer("Anime ID kiriting:\nMisol: <code>12</code>", parse_mode="HTML")
+    await msg.answer("Kino ID kiriting:\nMisol: <code>12</code>", parse_mode="HTML")
 
 
 @router.message(OpenByIdState.waiting, F.text)
@@ -94,10 +94,10 @@ async def open_by_id(msg: Message, state: FSMContext):
         return
 
     await state.clear()
-    anime_id = int(msg.text.strip())
-    from handlers.anime import show_local_anime
+    kino_id = int(msg.text.strip())
+    from handlers.kino import show_local_kino
 
-    await show_local_anime(msg, anime_id, msg.from_user.id)
+    await show_local_kino(msg, kino_id, msg.from_user.id)
 
 
 @router.callback_query(F.data == "check_subscribe")

@@ -1,0 +1,20 @@
+[Unit]
+Description=Kino Bot PRO (Aiogram)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+WorkingDirectory=/opt/kino_bot_aiogram
+EnvironmentFile=/opt/kino_bot_aiogram/.env
+ExecStart=/opt/kino_bot_aiogram/venv/bin/python /opt/kino_bot_aiogram/bot.py
+Restart=always
+RestartSec=5
+User=kinobot
+Group=kinobot
+StandardOutput=journal
+StandardError=journal
+
+[Install]
+WantedBy=multi-user.target
+

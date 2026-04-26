@@ -28,14 +28,14 @@ async def _q(query, variables):
 SEARCH_Q = """
 query($s:String,$p:Int,$pp:Int){Page(page:$p,perPage:$pp){
   pageInfo{total hasNextPage}
-  media(search:$s,type:ANIME,sort:SEARCH_MATCH){
+  media(search:$s,type:KINO,sort:SEARCH_MATCH){
     id title{romaji english}coverImage{large}
     description(asHtml:false) genres status episodes averageScore
     season seasonYear studios(isMain:true){nodes{name}}
   }}}"""
 
 DETAIL_Q = """
-query($id:Int){Media(id:$id,type:ANIME){
+query($id:Int){Media(id:$id,type:KINO){
   id title{romaji english native}
   coverImage{extraLarge large}bannerImage
   description(asHtml:false) genres tags{name}
@@ -49,36 +49,36 @@ query($id:Int){Media(id:$id,type:ANIME){
 
 TRENDING_Q = """
 query($p:Int){Page(page:$p,perPage:20){
-  media(type:ANIME,sort:TRENDING_DESC,status_not:NOT_YET_RELEASED){
+  media(type:KINO,sort:TRENDING_DESC,status_not:NOT_YET_RELEASED){
     id title{romaji english}coverImage{large}
     averageScore episodes status genres
   }}}"""
 
 TOP_Q = """
 query($p:Int){Page(page:$p,perPage:20){
-  media(type:ANIME,sort:SCORE_DESC,format_in:[TV,MOVIE,OVA]){
+  media(type:KINO,sort:SCORE_DESC,format_in:[TV,MOVIE,OVA]){
     id title{romaji english}coverImage{large}
     averageScore episodes status genres
   }}}"""
 
 SEASONAL_Q = """
 query($s:MediaSeason,$y:Int,$p:Int){Page(page:$p,perPage:20){
-  media(type:ANIME,season:$s,seasonYear:$y,sort:POPULARITY_DESC){
+  media(type:KINO,season:$s,seasonYear:$y,sort:POPULARITY_DESC){
     id title{romaji english}coverImage{large}
     averageScore episodes status genres
   }}}"""
 
-async def search_anime(query, page=1, per_page=5):
+async def search_kino(query, page=1, per_page=5):
     k = f"s:{query}:{page}"
     if c := _cached(k): return c
     r = await _q(SEARCH_Q, {"s": query, "p": page, "pp": per_page})
     if r and "data" in r:
         _set(k, r["data"]["Page"]); return r["data"]["Page"]
 
-async def get_details(anime_id):
-    k = f"d:{anime_id}"
+async def get_details(kino_id):
+    k = f"d:{kino_id}"
     if c := _cached(k): return c
-    r = await _q(DETAIL_Q, {"id": anime_id})
+    r = await _q(DETAIL_Q, {"id": kino_id})
     if r and "data" in r:
         _set(k, r["data"]["Media"]); return r["data"]["Media"]
 
@@ -117,7 +117,7 @@ def clean_desc(t, lim=500):
     return (t[:lim]+"...") if len(t)>lim else t
 
 def format_card(a: dict, local: dict = None) -> str:
-    """AniList anime + local DB ma'lumoti birlashtirilgan karta"""
+    """AniList kino + local DB ma'lumoti birlashtirilgan karta"""
     title_en = a.get("title",{}).get("english") or ""
     title_jp = a.get("title",{}).get("romaji") or ""
     title = title_en or title_jp
